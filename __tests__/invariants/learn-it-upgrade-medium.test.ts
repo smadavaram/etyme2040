@@ -3,6 +3,7 @@ import { IT_UPGRADE_MEDIUM as LEVEL, MEDIUM_BUILDS_ON, MEDIUM_GLOSSARY, MEDIUM_T
 import { lessonGaps, termGaps, mentionsPrice, videoSlotWords } from '@/lib/training/courses/shape'
 import { evaluateTryIt, checkExercise } from '@/lib/training/courses/try-it'
 import type { Lesson, Track } from '@/lib/training/courses/types'
+import { COURSES, VERSION } from '@/lib/training/courses/index'
 
 const lessons: Lesson[] = LEVEL.chapters.flatMap((c) => c.lessons)
 const asTrack: Track = { key: 'it-upgrade', title: 'IT — Upgrade', goodAt: [], levels: [LEVEL] }
@@ -70,11 +71,18 @@ describe('IT — Upgrade, the Medium level: one new idea a step, in glossary ord
     })
     expect(gaps).toEqual([])
   })
-  it('the system steps come in order: the reply is already built, the document lookup is first here, and planning and acting are left to the next level', () => {
-    expect(MEDIUM_BUILDS_ON).toContain('reply')
-    expect(lessons[0].introduces).toEqual(['document lookup'])
-    for (const t of MEDIUM_GLOSSARY.slice(0, -1)) expect(t).not.toMatch(/plan|agent|\bact\b/)
-    expect(lessons[lessons.length - 1].introduces).toEqual(['describe, never act'])
+  it('the level goes from one agent to a system: the tool call first, then connecting and know-how, then who owns what and the gateway, with the token last', () => {
+    expect(lessons[0].introduces).toEqual(['tool call'])
+    expect(LEVEL.chapters[1].lessons.map((l) => l.introduces[0])).toContain('MCP server')
+    expect(LEVEL.chapters[2].lessons.map((l) => l.introduces[0])).toContain('AI gateway')
+    expect(lessons[lessons.length - 1].introduces).toEqual(['token'])
+  })
+  it('agent, skill and agentic are built in the Simple level, and this level uses them without building them again', () => {
+    for (const t of ['agent', 'skill', 'agentic']) expect(MEDIUM_GLOSSARY, t).not.toContain(t)
+    for (const t of ['agent', 'skill']) expect(MEDIUM_BUILDS_ON, t).toContain(t)
+  })
+  it('the level builds rule, permission and describe, never act, which the Complex level uses', () => {
+    for (const t of ['rule', 'permission', 'describe, never act']) expect(MEDIUM_GLOSSARY, t).toContain(t)
   })
 })
 
@@ -121,28 +129,6 @@ describe('IT — Upgrade, the Medium level: the words', () => {
     expect(all).not.toMatch(/\b(desk|program office)\b/i)
     expect(all).not.toMatch(/\b(programme|authoris|colour|centre|organis|recognis|licence)\w*/i)
   })
-  it('each lesson walks one screen: what is on the screen, then what happens behind it', () => {
-    for (const l of lessons) {
-      expect(l.intro, l.key).toMatch(/^On the screen, /)
-      expect(l.intro, l.key).toMatch(/Behind the screen, /)
-    }
-  })
-  it('what the lessons quote from Ask Etyme is what Ask Etyme says', async () => {
-    const ask = await import('@/app/api/conversations/twin/ask')
-    const { ONLY_THE_RECORD } = await import('@/app/api/conversations/twin/transaction')
-    const flat = (s: string) => s.replace(/\s+/g, ' ')
-    const text = flat(lessons.map(allOf).join('\n'))
-    expect(text).toContain(ask.NOT_YET)
-    expect(text).toContain(ask.ASK_THE_DESK)
-    expect(text).toContain(flat(ONLY_THE_RECORD))
-    expect(text).toContain(ask.marginRefusal('CLIENT').says)
-    expect(ask.boundarySays('OFF')).toContain('Your data stays in your company. Every read is logged.')
-    expect(ask.modelState(true, {})).toBe('NO_KEY')
-    expect(ask.modelState(false, {})).toBe('OFF')
-    for (const q of ['What needs me today?', 'Which weeks are unsigned?', 'Who is near the time limit?', 'What did we spend by supplier this month?']) {
-      expect(ask.readAsk(q).kind, q).not.toBe('ASK')
-    }
-  })
   it('a picture is original inline SVG with a sentence for a reader who cannot see it, and belongs to a lesson', () => {
     for (const [key, p] of Object.entries(MEDIUM_PICTURES)) {
       expect(lessons.some((l) => l.key === key), key).toBe(true)
@@ -150,5 +136,106 @@ describe('IT — Upgrade, the Medium level: the words', () => {
       expect(p.svg).not.toMatch(/<image|href=|<script|animate/i)
       expect(p.alt.trim().split(/\s+/).length).toBeGreaterThan(5)
     }
+  })
+})
+
+describe('IT — Upgrade, the Medium level: the locked lesson format and our own example', () => {
+  it('every Medium lesson has an intro, an Example, a Try it Yourself and an exercise with a right answer its rules accept and a wrong one they refuse', () => {
+    for (const l of lessons) {
+      expect(l.intro.trim(), l.key).not.toBe('')
+      expect(l.example.text.trim(), l.key).not.toBe('')
+      expect(l.tryIt.rules.length, l.key).toBeGreaterThan(0)
+      expect(evaluateTryIt(l, MEDIUM_TRY_SAMPLES[l.key].right).passed, l.key).toBe(true)
+      expect(evaluateTryIt(l, MEDIUM_TRY_SAMPLES[l.key].wrong).passed, l.key).toBe(false)
+      expect(checkExercise(l, l.exercise.correctIndex).right, l.key).toBe(true)
+      l.exercise.choices.forEach((_, i) => { if (i !== l.exercise.correctIndex) expect(checkExercise(l, i).right, `${l.key} choice ${i}`).toBe(false) })
+    }
+  })
+  it('every example names Milo or Maple Mart', () => {
+    for (const l of lessons) expect(l.example.text, l.key).toMatch(/\bMilo\b|Maple Mart/)
+  })
+  it('no Medium lesson names a source, creator, video or transcript', () => {
+    for (const l of lessons) expect(allOf(l), l.key).not.toMatch(/\b(source|creator|video|transcript|segment|channel)s?\b/i)
+  })
+  it('no Medium lesson names a real company or product', () => {
+    const all = [...lessons.map(allOf), ...LEVEL.project.checklist].join('\n')
+    expect(all.match(/\b(?:Inc|LLC|Ltd|Corp)\b/g) ?? []).toEqual([])
+  })
+  it('every Medium lesson carries the course version stamp, Version: Dec 2026', () => {
+    expect(VERSION).toBe('Version: Dec 2026')
+    expect(`Version: ${COURSES.find((c) => c.tracks.some((t) => t.levels.includes(LEVEL)))!.version}`).toBe(VERSION)
+  })
+})
+
+describe('IT — Upgrade, the Medium level: each example is a Maple Mart job of its own', () => {
+  const byKey = (k: string): Lesson => lessons.find((l) => l.key === k)!
+  const jobs: [string, string, RegExp[]][] = [
+    ['it-2-4-1', 'the tool-call example is Milo’s agent ordering 12 cases of milk from the dairy', [/place_order\(item: milk, cases: 12, supplier: dairy\)/, /Maple Mart/]],
+    ['it-2-4-2', 'the tool-description example sets a vague do_stuff beside a clear place_order for Maple Mart', [/do_stuff/, /use it when a shelf runs low/]],
+    ['it-2-4-3', 'the three-checks example stops an order for 400 cases of milk on the values check', [/cases: 400/, /values .*stop/]],
+    ['it-2-4-4', 'the propose-and-decide example is a 30-case bread order before a long weekend that waits for Milo’s yes', [/bread, cases: 30/, /long weekend/, /Milo says yes/]],
+    ['it-2-4-5', 'the failed-tool example is a dairy timeout on order MM-0412, sent again with the same key so Milo gets 12 cases, not 24', [/MM-0412/, /12 cases, not 24/]],
+    ['it-2-4-6', 'the trace example tells four causes of the milk never coming apart, with a Maple Mart trace line', [/The milk never came/, /blocked by check/, /Maple Mart trace line/]],
+    ['it-2-5-1', 'the glue-code example is three Maple Mart apps wired by hand to four Maple Mart systems, twelve joins', [/till helper/, /loyalty card list/, /3 x 4 = 12/]],
+    ['it-2-5-2', 'the shared-connection example is one stock server in front of Maple Mart’s stock sheet, then a bakery server every app finds with no new glue code', [/stock MCP server/, /bakery’s order sheet/, /no new glue code/]],
+    ['it-2-5-3', 'the permission example gives the weekly report helper check_stock only, and the order agent ordering up to 40 cases', [/weekly report helper +check_stock$/m, /1 to 40 cases/]],
+    ['it-2-5-4', 'the context-rot example is sixty tool descriptions from six servers loaded before a bread reorder', [/60 tool descriptions from 6 servers/, /reorder the bread/]],
+    ['it-2-5-5', 'the skill example is Maple Mart’s way of marking down bread near closing, never a party cake', [/markdown-bread/, /cake ordered for a party/, /6 pm/]],
+    ['it-2-6-1', 'the must-not example is the order agent trying an unknown farm shop on a closed Sunday, with its must-not list and fixed rules apart from its steps', [/closed Sunday/, /farm shop/, /must-not/, /fixed rules/, /steps/]],
+    ['it-2-6-2', 'the system-map example names the order agent as the only one that may call place_order', [/Maple Mart system map/, /only one that may call place_order/, /count in cases, never cartons/, /11 pm to 6 am/]],
+    ['it-2-6-3', 'the handoff example passes 6 cases of eggs needed by Friday from the stock agent to the order agent', [/eggs/, /needed by +Friday/, /sent back, not guessed/]],
+    ['it-2-6-4', 'the gateway example is Maple Mart before and after one shared door: three keys and three edits before, a receipt after', [/each holds its own key/, /three edits/, /receipt: app, model/]],
+    ['it-2-6-5', 'the token example is one Tuesday’s counts, where three report requests outspend nine hundred till requests', [/900 requests +40,000 tokens/, /3 requests +120,000 tokens/, /only today’s changes/]],
+  ]
+  it('there is one example check here for every Medium lesson', () => {
+    expect(jobs.map(([k]) => k).sort()).toEqual(lessons.map((l) => l.key).sort())
+  })
+  for (const [key, name, marks] of jobs) {
+    it(name, () => {
+      const l = byKey(key)
+      expect(l.example.text, key).toMatch(/\bMilo\b|Maple Mart/)
+      for (const m of marks) expect(l.example.text, `${key}: ${m}`).toMatch(m)
+    })
+  }
+})
+
+
+describe('IT — Upgrade, the Medium level: the fixes from the independent check', () => {
+  const byKey = (k: string): Lesson => lessons.find((l) => l.key === k)!
+  it('only one Maple Mart agent places orders, in every lesson', () => {
+    for (const l of lessons) {
+      const text = allOf(l)
+      expect(text, l.key).not.toMatch(/stock agent[^.\n]*(orders|place_order \(|may call place_order)/)
+      expect(text, l.key).not.toMatch(/stock agent +(dairy orders|check_stock, place_order)/)
+    }
+    expect(byKey('it-2-5-3').example.text).toMatch(/order agent +check_stock, place_order/)
+    expect(byKey('it-2-6-2').example.text).toMatch(/order agent +the only one that may call place_order/)
+    expect(byKey('it-2-6-1').intro).toMatch(/the order agent keeps place_order/)
+  })
+  it('the stock agent is never told it may not do what an earlier lesson let it do', () => {
+    for (const l of lessons) expect(allOf(l), l.key).not.toMatch(/never places an order/)
+  })
+  it('the skill lesson says a small agent with one clear job may need neither a tool nor a skill', () => {
+    const l = byKey('it-2-5-5')
+    expect(allOf(l)).toMatch(/neither/)
+    expect(LEVEL.project.checklist.join('\n')).toMatch(/needs neither/)
+  })
+  it('the skill lesson says a skill is written without a release and a server is software to run and secure', () => {
+    const t = byKey('it-2-5-5').example.text
+    expect(t).toMatch(/skill +written by the person who knows the job, no new release/)
+    expect(t).toMatch(/server +software Milo must run, update and keep secure/)
+  })
+  it('the must-not lesson keeps fixed rules apart from the steps and says a fixed rule wins a clash', () => {
+    const l = byKey('it-2-6-1')
+    expect(l.intro).toMatch(/fixed rules sit in their own list, apart from its working steps/)
+    expect(l.intro).toMatch(/fixed rule wins any clash/)
+    expect(l.exercise.choices[l.exercise.correctIndex]).toMatch(/fixed rule wins/)
+    expect(LEVEL.project.checklist.join('\n')).toMatch(/fixed rules apart from the steps/)
+  })
+  it('no chapter six example repeats a three-agent drift, a shopper-only rule, a leaked test key or a runaway night', () => {
+    const six = lessons.filter((l) => l.key.startsWith('it-2-6-')).map(allOf).join('\n')
+    for (const m of [/week one/, /writes to shoppers/, /never to a shopper/, /test key/, /nobody can say which app/, /nightly budget/, /re-reading/, /check_delivery/])
+      expect(six, String(m)).not.toMatch(m)
+    expect(allOf(byKey('it-2-5-2'))).not.toMatch(/check_delivery/)
   })
 })

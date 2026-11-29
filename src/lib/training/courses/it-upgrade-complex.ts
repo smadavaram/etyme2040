@@ -618,20 +618,20 @@ export const IT_UPGRADE_COMPLEX: Level = {
  */
 export const IT_UPGRADE_RECAP: { goodAt: string; youDid: string }[] = [
   {
-    goodAt: 'Explain how a client, a staffing firm and a consultant work on one job',
-    youDid: 'You named the three parties on one job and said what each one does.',
+    goodAt: 'Explain how a helper that finishes a job differs from a chatbot that only answers',
+    youDid: 'You watched Milo’s agent finish a small job at Maple Mart where a chatbot only replied.',
   },
   {
-    goodAt: 'File a week of hours and follow it to pay day',
-    youDid: 'You filed a week of hours and saw who approves it before it is paid.',
+    goodAt: 'Say what software remembers, and what fits in one request',
+    youDid: 'You found why Milo’s agent forgot, and put the key note where it is read best.',
   },
   {
     goodAt: 'Write a clear request to a chatbot and check what comes back',
     youDid: 'You wrote prompts that name the task and the reader. You checked each reply before you trusted it.',
   },
   {
-    goodAt: 'Find the answer to a question in your firm’s own documents',
-    youDid: 'You traced one answer from the question, through the document lookup, to the line it cites.',
+    goodAt: 'Say which tools software may use, and who owns each step',
+    youDid: 'You wired Milo’s reorder agent from its tool to the gateway, and wrote who alone may order.',
   },
   {
     goodAt: 'Say what software may do alone and what needs a person’s yes',
