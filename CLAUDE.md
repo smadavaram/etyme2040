@@ -41,7 +41,8 @@ length was the largest cost of every piece of work (founder, 2026-11-13:
 - **A new decision** is written here as one to four lines under its
   theme, and in full as a new file in `docs/decisions/`. What shipped,
   release-check numbers, walk verdicts and lessons go in the record, never
-  here. A test holds this file under 15,000 words.
+  here. A test holds this file under 17,000 words (raised from 15,000 by
+Sharath, 2026-11-30, to keep the coding guidelines whole).
 
 ---
 
@@ -1025,6 +1026,10 @@ Full text → 13, 22, 23, 53, 54, 58, 18, 21, 38, 46, 66, 73, 76.
   is routing, never proof.
 - **A consumer address is a candidate**, unless it was invited to a
   seat. Both account doors show the account chooser.
+- **A tenant names its door** (Pax, 2026-11-28 → 145): `signInStack`,
+  Google or Microsoft, set by a verified Owner; other doors refused, never
+  LinkedIn. A client is directory-only once its directory is on
+  (`CLIENT_SSO_ENFORCED`). A second sign-in address needs her own yes.
 - **A company's sign-in policy is directory only, invitation only, or
   hybrid**, and hybrid is the Owner's choice. Directory only refuses
   every other door at the API, logged, with no break-glass. Identity is
@@ -1351,6 +1356,11 @@ action by capability tier, about 15% off usage for paying a year ahead.
 Editions at launch: User, Starter, Enterprise. Consulting is $200 an hour.
 Affiliates earn 40% of a referred tenant's subscription for 12 paid
 months, then 20% for as long as it pays (→ 140).
+Sharath, 2026-11-30 (→ 144): the Enterprise platform fee starts only past
+the one-site pilot; founding firms' $1,000 fee is waived in year one; Learn
+AI is free until 500 finishers (first 500 free for good), then $7 vs $15 is
+tested; a review form is emailed after 30 minutes in the course; no
+lifetime deal yet. Goal $50,000 a month, users above revenue.
 
 **Free while testing; the price is set after five real vendors are using
 it.** Founding firms keep the terms agreed with them, in writing, when a
