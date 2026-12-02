@@ -400,6 +400,21 @@ const ENFORCEMENT: Record<string, { outcome: Outcome; basis: Basis; says: string
     basis: 'RULE',
     says: 'A message sent to a company\u2019s forwarding address was dropped and never shown: the intake was off, the sender was not proven or not seated there, or a file was not what it claimed. A refusal, not something the system chose to do.',
   },
+  // A batch letter to a company that no longer holds the place the batch was
+  // raised for (no longer a supplier or customer, marked End client only,
+  // removed, cancelled) is stopped before it leaves (record 147, D-009).
+  OUTREACH_LETTER_NOT_SENT: {
+    outcome: 'BLOCK',
+    basis: 'RULE',
+    says: 'An outreach letter in a batch was stopped before it was sent, because the company no longer holds the place the batch was raised for, or the letter was removed or the batch cancelled. Nothing was sent. It stays out of that batch; a new batch asks again.',
+  },
+  // A check-in to a company gone quiet is stopped before it leaves where the
+  // company lost its place since the yes, or is marked End client only (D-009).
+  CHECK_IN_NOT_SENT: {
+    outcome: 'BLOCK',
+    basis: 'RULE',
+    says: 'A check-in letter to a company gone quiet was stopped before it was sent, because the company is no longer on that side of the firm or is marked End client only. Nothing was sent. A new check-in asks again.',
+  },
   AWARD_BLOCKED: {
     outcome: 'BLOCK',
     basis: 'RULE',
@@ -555,6 +570,9 @@ const RULE_ATTRIBUTED = [
   // a one-person firm) from settings (2026-11-02). Her own act; the row
   // says from what to what, and she can change it back.
   'COMPANY_TYPE_CHANGED',
+  // The Owner marked a person as internal staff, or took the mark off, on
+  // the seat (D-004). Her own act, ledgered; she can set it back.
+  'INTERNAL_STAFF_MARKED',
   // The Owner, or somebody the Owner gave the right to by name, gave a
   // permission to a role or a person, or took one away, on Users &
   // permissions (2026-11-08). A person's own act, recorded like a role edit.
@@ -575,6 +593,10 @@ const RULE_ATTRIBUTED = [
   // act; the row says the position or the kind. A position is undone on
   // Companies, never from the log (UNDONE_ON_COMPANIES, 2026-11-15).
   'COMPANY_EXTENDED', 'COMPANY_POSITION_REMOVED', 'COMPANY_KIND_SET',
+  // A person's own record of another party (record 147): what kind of
+  // customer it is, End client only (the Owner's), the objective, a gap
+  // typed or marked done. Each is undone by setting it again on Companies.
+  'PARTY_CUSTOMER_TYPE_SET', 'PARTY_FIRM_CLASS_SET', 'PARTY_OBJECTIVE_SET', 'PARTY_GAP_ADDED',
   // A person corrected the name, the typed domain or the entity type of a
   // company they recorded and nobody has claimed (2026-11-15). Their own
   // act; the row says what changed from what to what, and it can be
@@ -1118,6 +1140,14 @@ export const TWIN_ACTS: Record<string, TwinAct> = {
     says: 'Accept a project from a supplier, with its deliverables and price, and take on deciding each deliverable.',
     money: true, external: true, reversible: false, decides: true, drafts: false, floor: false,
     namedPerson: 'acceptorPersonId',
+  },
+  // A gap under a party's objective was marked done by a colleague (record
+  // 147, D-006). Raised by `raisePartyGapCard` (lib/twin/party-gap-card),
+  // never by a rule; the yes notes it on the ledger and changes nothing else.
+  'party.gap.closed': {
+    says: 'Note a gap closed on a company\u2019s objective.',
+    money: false, external: false, reversible: false, decides: false, drafts: false, floor: false,
+    approverNeeds: 'vendors.manage',
   },
   // ── Never ──
   'payroll.release': {
