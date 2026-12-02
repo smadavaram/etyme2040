@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client'
 import { educationShown } from '@/lib/consultant-portfolio/education'
 import { addedSays, benchClosedSays, notAtACompany, benchStanding, consultantsReadBench } from '@/lib/bench-filter'
 import { addRefusalSays, askedAgainSays } from '@/lib/consultant-portfolio'
+import { placementAddedSays, placementFoundSays } from '@/lib/consultant-portfolio/placement-add'
 import { employeeRole } from '@/lib/employee-role'
 import { ownEmployeeOffered, clientHasNoEmployeesSays, alreadyHasAccountSays, alreadySeatedSays, ownEmployeeAddedSays } from '@/lib/consultant-portfolio/own-employee'
 import { copyTextFor, modeOf, tryInvitationMail } from '@/app/api/access/invite/one'
@@ -15,6 +16,7 @@ import { mayAddConsultant, whoAddsSays } from '@/lib/consultant-portfolio/who-ad
 import { readAsTheFirm, hasOwnAccount, recordKeptBy } from '@/lib/consultant-portfolio/firm-view'
 import { firmReadsAt, typedOnlyIds, askedLastWindow } from '@/lib/consultant-portfolio/before-her-yes'
 import { benchAt, askedAt } from '@/app/api/today/reads'
+import { placedElsewhereToday } from '@/app/api/today/reads'
 import { internalStaffAt } from '@/app/api/bench/internal-staff'
 import { todayReads } from '@/lib/today-page'
 import { logBulkAccess } from '@/lib/access-log'
@@ -278,6 +280,13 @@ export async function GET(request: NextRequest) {
   const internal = companyId
     ? await internalStaffAt(companyId, [...new Set([...profiles.map((p) => p.personId), ...(bench ?? []).map((b) => b.personId)])], now)
     : new Set<string>()
+  // Placed today through any firm's line (record 77), read by the one
+  // shared reader Bench and Today read: excluding no firm (no company has
+  // the empty id) reads every firm's line, this one's included, and
+  // selects only the person's id. A placement wins over an unanswered ask.
+  const placed = readsBench && profiles.length > 0
+    ? await placedElsewhereToday('', profiles.map((p) => p.personId), now)
+    : new Set<string>()
   // The count stays benchAt's own, the one list; the row says internal staff.
   const onBench = bench ? new Set(bench.map((b) => b.personId)) : null
   if (bench && bench.length > 0) {
@@ -337,7 +346,7 @@ export async function GET(request: NextRequest) {
       // on their own page, and this firm has no door to change them.
       education: typed ? typed.education : educationShown(p.education, 'FIRM'),
       // Where they stand against the one bench list, and who changes their record.
-      standing: benchStanding({ onBench: onBench ? onBench.has(p.personId) : null, listingState: listing?.state ?? null, internal: internal.has(p.personId) }),
+      standing: benchStanding({ onBench: onBench ? onBench.has(p.personId) : null, listingState: listing?.state ?? null, internal: internal.has(p.personId), placed: placed.has(p.personId) }),
       keptBy,
       listed: listing != null,
       // An address no email can reach (a sample person, on a reserved
@@ -574,7 +583,12 @@ export async function POST(request: NextRequest) {
   // answers, and nobody is seated at the firm before that yes.
   try {
     const firm = { id: companyId, name: caller.company!.name }
+    // Added from the placement form (Pax, D-007 answer 9): she starts as a
+    // candidate on this firm's record, nobody is emailed, and every consent
+    // rule still holds. The email stays required: it is how she is found.
+    const forPlacement = body.forPlacement === true
     const out = await askOntoBench({
+      letter: !forPlacement,
       firm,
       name,
       email,
@@ -594,6 +608,26 @@ export async function POST(request: NextRequest) {
       notes: typeof notes === 'string' ? notes : null,
     })
 
+    // The placement form needs her record, not an ask: a person this firm
+    // already holds or has already asked is found, never made twice. A no
+    // she gave stands, and is refused as on the Add consultant form.
+    if (out.kind === 'NOTHING' && forPlacement && out.path !== 'SAID_NO') {
+      const held = await prisma.consultantProfile.findUnique({ where: { personId: out.person.id }, select: { id: true } })
+      if (held) {
+        return NextResponse.json(
+          {
+            data: {
+              found: true,
+              forPlacement: true,
+              consultant: { id: held.id, personId: out.person.id, person: { id: out.person.id, name: out.named, email: out.person.primaryEmail } },
+              listing: null,
+              message: placementFoundSays(out.named, firm.name),
+            },
+          },
+          { status: 200 }
+        )
+      }
+    }
     if (out.kind === 'NOTHING') {
       return NextResponse.json(
         { error: { code: out.path, message: addRefusalSays(out.path, out.named, firm.name), field: 'email' } },
@@ -633,6 +667,21 @@ export async function POST(request: NextRequest) {
 
     // Only a listing this firm had and she took back is "asked again":
     // the firm listed her before, so nothing new is said about her.
+    if (out.mail === 'HELD') {
+      return NextResponse.json(
+        {
+          data: {
+            ...(out.path === 'ASK_AGAIN' ? { asked: true } : {}),
+            forPlacement: true,
+            consultant: { id: out.profile.id, personId: out.person.id, person },
+            listing,
+            message: placementAddedSays(out.named, firm.name),
+          },
+        },
+        { status: out.path === 'ASK_AGAIN' ? 200 : 201 }
+      )
+    }
+
     if (out.path === 'ASK_AGAIN') {
       return NextResponse.json(
         {

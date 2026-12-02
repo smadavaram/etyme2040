@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import {
-  LEARN_TILES, LEARN_WORDS, LESSON_COUNT, JOIN_THE_BENCH_HREF, LEARN_TIMING, tileDelayMs, finaleDelayMs,
+  LEARN_TILES, LEARN_WORDS, LESSON_COUNT, LEARN_TIMING, tileDelayMs, finaleDelayMs,
 } from '@/lib/public-site/learn-tiles'
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8')
@@ -68,16 +68,15 @@ describe('the Learn section: what it says', () => {
     expect(LEARN_WORDS.free).toBe('Free.')
   })
 
-  it('it lands on "Course complete — on your record" and "Then: join the bench"', () => {
+  it('it lands on "Course complete — on your record"', () => {
     expect(LEARN_WORDS.finaleDoneTitle).toBe('Course complete — on your record')
-    expect(LEARN_WORDS.finaleJoinTitle).toBe('Then: join the bench →')
   })
 
-  it('Join the bench goes to Tapin’s public page, where she says yes herself, and creates no seat', () => {
-    expect(JOIN_THE_BENCH_HREF).toBe('/site/tapin')
+  it('the LearnAI door offers no join-the-bench card', () => {
     const src = read(SECTION)
-    expect(src).toContain('href={JOIN_THE_BENCH_HREF}')
-    expect(src).not.toMatch(/fetch\(|method: 'POST'|<form/)
+    expect(src).not.toContain('s.join')
+    expect(src).not.toMatch(/join the bench/i)
+    expect(Object.keys(LEARN_WORDS)).not.toContain('finaleJoinTitle')
   })
 
   it('it names no outside company and no price', () => {
@@ -87,7 +86,7 @@ describe('the Learn section: what it says', () => {
 })
 
 describe('the Learn section: how it plays', () => {
-  it('the tiles light in order, 620 ms apart, starting at a quarter second, and the closing cards follow the last', () => {
+  it('the tiles light in order, 620 ms apart, starting at a quarter second, and the closing card follows the last', () => {
     expect([tileDelayMs(0), tileDelayMs(1), tileDelayMs(9)]).toEqual([250, 870, 5830])
     expect(finaleDelayMs()).toBe(6750)
     expect(LEARN_TIMING.fill).toBe(7000)
@@ -111,7 +110,7 @@ describe('the Learn section: how it plays', () => {
     expect(before).not.toMatch(/animation:/)
   })
 
-  it('nothing below it moves when it plays: every tile and both closing cards are in the page from the start', () => {
+  it('nothing below it moves when it plays: every tile and the closing card are in the page from the start', () => {
     const css = read(CSS)
     expect(css).toMatch(/\.tile \{[^}]*opacity: \.22; transform: translateY\(8px\)/)
     expect(css).toMatch(/\.finale \{[^}]*opacity: 0; transform: translateY\(8px\)/)

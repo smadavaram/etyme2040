@@ -945,6 +945,10 @@ Full text → 12, 14, 24, 32, 35.
   failure there goes to a person. Confidential data never goes to the
   cheap provider directly without the tenant's opt-in. The owner pastes
   each key, after the report he asked for.
+- **Ask Etyme's routing** (Pax via Sharath, 2026-12-02 → 148): signed
+  out goes to the open provider, LOW, non-sensitive, and any text the mask
+  would change goes to no model; a tenant goes to the US provider under a
+  DPA, LOW, escalating to HIGH. `docs/model-routing-register.md`.
 - **Company agents come first** (founder, 2026-11-18 → 98): an agent for
   each role, account manager, recruiter, HR, contracts, timesheets,
   billing, invoice receipts and money flow, as acts in the role contract,
@@ -1245,7 +1249,7 @@ margin.
 | Party | The links | Folded inside them, as tabs |
 |---|---|---|
 | Client | Today · Network: Candidates, Suppliers · Jobs · Submissions · HR: Contracts, Timesheets, Expenses · Accounting: Payables, Reports · Settings | Conversations → Ask Etyme. By region → Today. Contacts, Agreements, Supplier scorecards → Suppliers. Interviews → Submissions. Ending soon, Past contractors, Tenure, Duplicate check, Compliance, Document requests → Contracts. AP, Budget, POs → Payables. Users & permissions, Team structure, Owners, Sign-in, Program team, MSPs, Sites, Cost centers, Import records, Program twin, Org view, Data requests, Your data → Settings. |
-| Supplier | Today · Network: Candidates, Companies · Jobs · Submissions · HR: Contracts, Timesheets, Expenses · Accounting: Receivables, Payables, Payroll, Reports · Settings | Conversations → Ask Etyme. Rate history, Our scorecard → Today. Bench, Bench pay, Bench check-ins → Candidates. Training → Candidates, where the plugin is on. Suppliers, Customers, Contacts, Outreach → Companies. Leads, Questions, Shared with you → Jobs. Project teams, Proposals → Jobs, where the plugin is on. Interviews → Submissions. Sell contracts, Buy contracts, POs, Paperwork, Missing paperwork, Document requests, Screening packs, Compliance, Checklists, Notices, Check queue → Contracts. Rolloff → Timesheets. AR → Receivables. AP → Payables. Profitability → Reports. Commissions, Timesheet to payment → Payroll. Users & permissions, Team structure, Owners, Sign-in, Setup, Sites, Cost centers, Integrations, Import records, Activity log, Data requests, Your data, DNR list → Settings. |
+| Supplier | Today · Network: Candidates, Companies · Jobs · Submissions · HR: Contracts, Timesheets, Expenses · Accounting: Receivables, Payables, Payroll, Reports · Settings | Conversations → Ask Etyme. Rate history, Our scorecard → Today. Bench, Bench check-ins → Candidates. Training → Candidates, where the plugin is on. Suppliers, Customers, Contacts, Outreach → Companies. Leads, Questions, Shared with you → Jobs. Project teams, Proposals → Jobs, where the plugin is on. Interviews → Submissions. Sell contracts, Buy contracts, POs, Paperwork, Missing paperwork, Document requests, Screening packs, Compliance, Checklists, Notices, Check queue → Contracts. Rolloff → Timesheets. AR → Receivables. AP → Payables. Profitability → Reports. Commissions, Timesheet to payment → Payroll. Users & permissions, Team structure, Owners, Sign-in, Setup, Sites, Cost centers, Integrations, Import records, Bench pay, Activity log, Data requests, Your data, DNR list → Settings. |
 | Integrator | Today · Network: Candidates, Companies · Jobs · Submissions · HR: Contracts, Timesheets, Expenses · Accounting: Receivables, Payables, Payroll, Reports · Settings | The supplier's, with no Leads and no Questions: its jobs arrive from the client it already has, and only a staffing firm's public page has an Ask box. |
 | MSP | Today · Network: Companies · Jobs · Submissions · HR: Contracts, Timesheets, Expenses · Accounting: Receivables, Payables, Reports · Settings | The supplier's, with no Candidates under Network, no Payroll link and no Our scorecard: an MSP places nobody and pays nobody. AR → Receivables. AP → Payables. Profitability → Reports. Suppliers, Supplier scorecards, Customers, Contacts, Outreach → Companies. |
 | One-person firm | Your work · Timesheets · Bills · Contracts · Paperwork · Settings | Conversations → Ask Etyme. Your page, Who has you → Your work. Expenses → Timesheets. AR → Bills. POs → Contracts. Your paperwork, Compliance → Paperwork. Your data → Settings. |
@@ -1259,7 +1263,8 @@ margin.
 - **Each link opens the first of its pages the reader may open.** The
   shell draws the tab row under the page header
   (`components/shell/section-pills`). Network, Contracts and Settings
-  draw grouped tab rows (Settings: People · Company · Records). Every
+  draw grouped tab rows (Settings: People · Company · Records, with
+  Bench policy before Records for a supplier or integrator). Every
   page keeps its address, and search and the + button still find it.
 - **The eyebrow over a page reads the noun it is a tab of.** The tab
   row's groups are not the menu's headings.
