@@ -100,7 +100,10 @@ export const CHOOSE_CUSTOMER_TYPE = 'Choose what kind of customer they are: End 
 
 // ── The fields that offer "+ Add" ──────────────────────────────────────
 
-export type InlineField = 'CONSULTANT' | 'BILL_TO' | 'END_CLIENT' | 'SUPPLIER' | 'ANY_COMPANY' | 'CONTACT'
+export type InlineField = 'CONSULTANT' | 'BILL_TO' | 'END_CLIENT' | 'SUPPLIER' | 'ANY_COMPANY' | 'CONTACT' | 'PLACEMENT' | 'TEAMMATE' | 'RUNS_OUR_PROGRAM'
+
+/** The fields "+ Add" answers with Add company. */
+export const INLINE_COMPANY_FIELDS: ReadonlySet<InlineField> = new Set<InlineField>(['BILL_TO', 'END_CLIENT', 'SUPPLIER', 'ANY_COMPANY', 'RUNS_OUR_PROGRAM'])
 
 export interface InlineAddSpec {
   /** The existing form it opens, by its own title. */
@@ -126,6 +129,10 @@ export const INLINE_ADD: Record<InlineField, InlineAddSpec> = {
   END_CLIENT: { form: 'Add company', route: '/api/clients', needs: 'assignments.write', choices: ['END_CLIENT'], preset: 'END_CLIENT', customerRow: true, waitsOn: null },
   BILL_TO: { form: 'Add company', route: '/api/clients', needs: 'assignments.write', choices: ['END_CLIENT', 'MSP', 'PRIME', 'SI'], preset: null, customerRow: true, waitsOn: null },
   SUPPLIER: { form: 'Add company', route: '/api/companies', needs: 'vendors.manage', choices: ['SUPPLIER'], preset: 'SUPPLIER', customerRow: false, waitsOn: null },
+  // D-007 row 12 (decision 151): "Which MSP" on Ask to add this firm. The
+  // MSP that runs the client's program: POST /api/companies, kind MSP,
+  // relationship MSP, an ACTIVE register row the add-firm route reads.
+  RUNS_OUR_PROGRAM: { form: 'Add company', route: '/api/companies', needs: 'vendors.manage', choices: ['MSP'], preset: 'MSP', customerRow: false, waitsOn: null },
   // Any classified company, for a picker that reads the register (the
   // decision queue). "Not classified yet" is never offered: such a
   // company writes no register row, so the picker could not choose it.
@@ -134,6 +141,15 @@ export const INLINE_ADD: Record<InlineField, InlineAddSpec> = {
   // Name and email are required here, so the contact can be chosen by
   // email; nothing is emailed by saving one.
   CONTACT: { form: 'Add contact', route: '/api/contacts', needs: null, choices: [], preset: null, customerRow: false, waitsOn: null },
+  // D-007 rows 5 to 7 (decision 151): a placement picker opens Record a
+  // placement (app/dashboard/contracts/record-placement-modal.tsx). The
+  // line is a draft and her yes gate applies, so it is never chosen: the
+  // form says when it can be used (lib/money/inline-placement).
+  PLACEMENT: { form: 'Record a placement', route: '/api/contracts', needs: 'assignments.write', choices: [], preset: null, customerRow: false, waitsOn: null },
+  // D-007 row 8: a commission payee is a teammate; her acceptance is her
+  // yes, and she is named only once she accepts. The use also requires the
+  // commission role (`allowed`, mayInviteCommissionPayee).
+  TEAMMATE: { form: 'Invite teammate', route: '/api/access/invite', needs: 'team.manage', choices: [], preset: null, customerRow: false, waitsOn: null },
   CONSULTANT: {
     form: 'Add consultant',
     route: '/api/consultants',
@@ -175,8 +191,40 @@ export function alreadyOnYourList(e: { code?: string; companyId?: string; compan
 
 // ── Consultant, added from the placement form (D-007 row 1) ────────────
 
-/** Said on the dialog before Save: nothing leaves. */
-export const NOBODY_EMAILED = 'Nobody is emailed. They are added to your Candidates and chosen here.'
+/**
+ * Said on the dialog before Save. The route asks her onto the bench with a
+ * letter (`askOntoBench`, letter: true), and she can be placed only once
+ * she says yes (decision 151, 2026-12-02).
+ */
+export const INVITATION_GOES = 'We send them an invitation to your bench. They can be placed once they say yes.'
+
+/** Said before Save where no email can leave this deployment (`mailLeaves`). */
+export const INVITATION_CANNOT_GO = 'No email can be sent from here yet. Add them, then send the invitation from Bench.'
+
+/**
+ * Why Add consultant was opened. Only a placement chooses her on its field;
+ * the decision queue links her, a petition and a document request name her
+ * once she says yes, so those invite and never speak of placing her.
+ */
+export type AddConsultantPurpose = 'PLACE' | 'LINK' | 'PETITION' | 'DOCUMENTS'
+
+export const ADD_CONSULTANT_FOR: Record<AddConsultantPurpose, { goes: string; button: string }> = {
+  PLACE: { goes: INVITATION_GOES, button: 'Add and choose' },
+  LINK: { goes: 'We send them an invitation to your bench. You can link them once they say yes.', button: 'Add and invite' },
+  PETITION: { goes: 'We send them an invitation to your bench. You can name them on a petition once they say yes.', button: 'Add and invite' },
+  DOCUMENTS: { goes: 'We send them an invitation to your bench. You can ask them for papers once they say yes.', button: 'Add and invite' },
+}
+
+/**
+ * The line above Save on Add consultant, from GET /api/consultants'
+ * `mailLeaves`. Null while that is not known: nothing promises a letter
+ * before the deployment says one can leave.
+ */
+export function invitationSays(mailLeaves: boolean | null | undefined, purpose: AddConsultantPurpose = 'PLACE'): string | null {
+  if (mailLeaves === true) return ADD_CONSULTANT_FOR[purpose].goes
+  if (mailLeaves === false) return INVITATION_CANNOT_GO
+  return null
+}
 
 export interface InlineConsultantForm {
   name: string

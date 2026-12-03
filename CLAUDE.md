@@ -110,9 +110,10 @@ Full text → 03, 11, 36, 37, 59, 62, 63.
   to the founder. A rule stands on its own reason. The one exception is an
   integration target a customer picks by name, as a label on a setting.
   A second (Pax, 2026-12-02 → 150): the home page's LearnAI section cites
-  two reports by exact title, publisher and date, linked, their figures
-  as attributed paraphrase (never word for word, never as our claim;
-  `APPROVED_CITATIONS`). `lib/positioning` guards the pages.
+  one report by exact title, publisher and date, linked, its figure in
+  the source's own claim, attributed, never as our claim
+  (`APPROVED_CITATIONS`; a report whose figures did not trace was removed,
+  ruling 6, 2026-12-03). `lib/positioning` guards the pages.
 - **No company-size range on any public page.** No superlative, no
   promised speed or result, no certification, uptime or customer count
   Etyme cannot show. No invented customer, logo or figure; sample data is
@@ -458,6 +459,7 @@ Full text → 40, 11, 56, 68, 72.
 - **Deploys happen on Saturday and Sunday only** (owner, 2026-11-21 →
   107). No hotfix exception, not for money, not for security. A weekday
   finding is logged NOT RELEASED and takes the weekend's first slot.
+- **PR #631 merges on green CI without the owner's word** (→ 151).
 - **Pax decides deployments** (owner, 2026-11-27 → 131): when and which
   batch, including an exception to the weekend rule. Every gate still
   holds, and a deploy authorization never merges a pull request.
@@ -516,6 +518,11 @@ Full text → 40, 11, 56, 68, 72.
 - **Free training is a five-stage funnel** (→ 136): door, learning,
   completion, join, match; progressive capture, consent on the record at
   every stage, never Lane C data, every stage on the one ledger.
+- **LearnAI placement and mail** (Sharath, 2026-12-02 → 151): place at the
+  highest level whose prerequisites are shown, a gap or doubt drops a level,
+  she moves up freely, all ledgered. The email pack sends nothing until he
+  approves it once. Tapin's mail carries its Settings postal address, never
+  a personal one; public pages use the generic course title.
 - **Every plugin lives on its own micro-site** (owner, 2026-11-27 → 133):
   the core gets a door only; each user has a micro dashboard there; the
   one record underneath, never forked. Courses are adopted across tenants,
@@ -621,6 +628,11 @@ Full text → 44, 45, 38, 30, 39, 60, 61, 27, 28, 35, 52, 72, 73, 75, 77.
   marks no seat it did not open; an invitation is accepted when she
   chooses it, and by default the seat she already uses opens. A firm's
   sign-in link never sets a password on an account anybody has used.
+- **No placement without the person's own yes** (Sharath, 2026-12-02
+  → 151). An unanswered invitation is not a link and never counts toward
+  a placement.
+- **Every master-data field gets inline "+ Add"** (→ 151, D-007) unless
+  it bears consent; then consent is captured first, then the record.
 - **A firm on Etyme is never tied to you from your side alone.** Two
   firms on Etyme link by one ask and one yes. No door writes an
   agreement, a register row or an order on a firm that did not take part,
@@ -1345,6 +1357,9 @@ were.
 - **Fill from the work, not from data entry.** A list that is empty on
   the seeded world is a bug.
 - **Every figure on a screen has a test sentence on the seeded world.**
+- **One filled primary action per viewport or section**; the rest are plain
+  links. Every public figure traces to its cited source or the live record,
+  else it comes out (→ 151).
 - **The role that acts is the role that hears**, by email as well as in
   the app.
 - **A form with a compliance consequence is a workflow.** It walks roles

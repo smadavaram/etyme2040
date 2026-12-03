@@ -9,22 +9,39 @@
  * so this asks only the required name and email and three optional facts.
  */
 
-import { useState } from 'react'
-import { NOBODY_EMAILED, inlineConsultantAnswer, inlineConsultantBody } from './rules'
+import { useEffect, useState } from 'react'
+import { ADD_CONSULTANT_FOR, invitationSays, type AddConsultantPurpose, inlineConsultantAnswer, inlineConsultantBody } from './rules'
 
 const box = 'w-full px-3 py-2 text-sm border border-etyme-rule rounded-lg focus:outline-none focus:ring-2 focus:ring-etyme-action/20 focus:border-etyme-action'
 
-export function AddConsultantInline({ onClose, onChosen, layer = 'z-[60]' }: {
+export function AddConsultantInline({ onClose, onChosen, layer = 'z-[60]', purpose = 'PLACE' }: {
   onClose: () => void
   onChosen: (made: { id: string; name: string; says: string }) => void
   layer?: string
+  /** Why she is added; decides the sentence and the button. */
+  purpose?: AddConsultantPurpose
 }) {
   const [form, setForm] = useState({ name: '', email: '', headline: '', skills: '', location: '' })
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  // Whether the invitation letter can leave (`mailLeaves`, read by the route
+  // this dialog posts to). A failed read says no letter, never a promise.
+  const [mail, setMail] = useState<boolean | null>(null)
+  useEffect(() => {
+    let live = true
+    fetch('/api/consultants?limit=1')
+      .then((r) => r.json())
+      .then((b) => { if (live) setMail(b?.data?.mailLeaves === true) })
+      .catch(() => { if (live) setMail(false) })
+    return () => { live = false }
+  }, [])
+  const says = invitationSays(mail, purpose)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    // Drawn inside the form it sits beside: React carries a submit up its
+    // own tree, so it is stopped here or it would save that form too.
+    e.stopPropagation()
     const built = inlineConsultantBody(form)
     if ('says' in built) { setError(built.says); return }
     setSubmitting(true)
@@ -54,7 +71,7 @@ export function AddConsultantInline({ onClose, onChosen, layer = 'z-[60]' }: {
     <div className={`fixed inset-0 ${layer} flex items-center justify-center bg-black/30 p-4`} role="dialog" aria-modal="true" aria-labelledby="inline-consultant-title">
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-lg">
         <h2 id="inline-consultant-title" className="font-serif text-lg font-semibold text-etyme-ink">Add consultant</h2>
-        <p className="mt-1 text-[13px] text-etyme-muted">{NOBODY_EMAILED}</p>
+        {says && <p className="mt-1 text-[13px] text-etyme-muted">{says}</p>}
         <form onSubmit={save} noValidate className="mt-4 space-y-3">
           {field('name', 'Name *')}
           {field('email', 'Email *', 'email')}
@@ -65,7 +82,7 @@ export function AddConsultantInline({ onClose, onChosen, layer = 'z-[60]' }: {
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="px-3 py-2 text-sm text-etyme-muted">Cancel</button>
             <button type="submit" disabled={submitting} className="btn-primary disabled:opacity-50">
-              {submitting ? 'Adding…' : 'Add and choose'}
+              {submitting ? 'Adding…' : ADD_CONSULTANT_FOR[purpose].button}
             </button>
           </div>
         </form>
