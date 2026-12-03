@@ -109,7 +109,10 @@ Full text → 03, 11, 36, 37, 59, 62, 63.
   page, document, screen, test name, code comment, commit message, reply
   to the founder. A rule stands on its own reason. The one exception is an
   integration target a customer picks by name, as a label on a setting.
-  `lib/positioning` guards the pages.
+  A second (Pax, 2026-12-02 → 150): the home page's LearnAI section cites
+  two reports by exact title, publisher and date, linked, their figures
+  as attributed paraphrase (never word for word, never as our claim;
+  `APPROVED_CITATIONS`). `lib/positioning` guards the pages.
 - **No company-size range on any public page.** No superlative, no
   promised speed or result, no certification, uptime or customer count
   Etyme cannot show. No invented customer, logo or figure; sample data is
@@ -146,16 +149,20 @@ Full text → 03, 11, 36, 37, 59, 62, 63.
   retest; the signed-in home is the decision queue (→ 108). The badge reads "Enterprise
   contingent workforce management." Light only. "Free" appears only in
   the hero offer, the price section and the Start free buttons. The
-  standard footer. Sample figures are the seed's, labeled "Demo — not a
-  customer". The three chat doors are named; one not built says "Not
-  live yet". The price lines are his words and no agent adds a number.
+  standard footer. The Ask Etyme sample is Tapin's own record, counts
+  only, read from the database at render (Sharath, 2026-12-02 → 149):
+  "Tapin, our own staffing firm, running on Etyme" (Pax, 2026-12-02 →
+  150), never a name, rate or client; no tenant reads "sample not available", never a stand-in. The
+  three chat doors are named; right after Ask Etyme comes the one LearnAI
+  section, the lead offer under the locked "AI from Zero in 3 Hours.
+  Free." (→ 150); Teams, built and unconnected, reads "Ready,
+  not yet in use" (Pax, 2026-12-02); one not built says "Not live yet". The price lines are his words and no agent adds a number.
   Never on the page: a size range, or a hint that Etyme pays invoices
   on its own. Page analytics runs on public marketing pages only.
-- **The home page's figures are one sample company at a real buyer's
-  scale** (2026-11-13): Corvane Packaging, about $43 million a year,
-  every figure read from the seed. What is called held is the invoice;
-  the dollar figure beside it is what it bills over the signed hours.
-  The home page alone says "supplier invoice".
+- **The home page shows no invented company** (Sharath, 2026-12-02 →
+  149): the Corvane sample is removed from every public page; the seed
+  keeps Corvane for the signed-in demo and tests. The home page alone
+  says "supplier invoice".
 - **Every party's page converts and can be found** (2026-11-13). The
   home page still speaks to the client. Every other party's page takes
   its shape and brand, sells that party its own next step, and is
@@ -1157,7 +1164,9 @@ Full text → 28, 22, 23, 68, 69, 71.
   permitted seat after a fresh second check, each showing logged.
 - **Tapin is the way to market: a bench in data engineering** (founder,
   2026-11-14). Nothing a client reads says Tapin trains, places or is
-  the founder's, and no page claims the opposite: none says Etyme runs
+  the founder's, except the home page's Ask Etyme sample, labeled as our
+  own firm on its live record (Pax, 2026-12-02 → 150), and no page claims
+  the opposite: none says Etyme runs
   no bench or places nobody. Candidates come in by backchannel and
   referral through Tapin's recruiters, each by her own yes.
 - **A timesheet never comes by email** (founder, 2026-11-14). A

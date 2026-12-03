@@ -7,18 +7,38 @@
  * sentence reads what a visitor would read.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import LandingPage, { metadata, viewport } from '@/app/page'
+import { homeSampleFrom } from '@/lib/public-site/home-sample'
 import { namedCompanies, sizesTheBuyer, incumbentComparison, unverifiableClaims } from '@/lib/positioning'
+import { LEARN_WORDS, LEARN_TILES } from '@/lib/public-site/learn-tiles'
 import { FOOTER_LINKS } from '@/lib/public-site/skeleton-words'
-import { HOME_TITLE, HOME_BADGE, HERO, PRICE, START_FREE, ASK, ROLES, homeBodyLines, homeHeroLines } from '@/lib/public-site/home-page-words'
+import { HOME_TITLE, HOME_BADGE, HERO, PRICE, START_FREE, ASK, ROLES, SAMPLE_NOTE, DOOR_READY, homeBodyLines, homeHeroLines } from '@/lib/public-site/home-page-words'
 
 const ROOT = process.cwd()
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+// The page reads Tapin's counts from the database when it renders; here
+// the panel is drawn over a set of counts handed in, the way the reader
+// returns them, so the page renders with no database.
+const COUNTS = vi.hoisted(() => ({ bench: { GRANTED: 2 }, contracts: { IN_PROGRESS: 1 }, timesheets: { APPROVED: 3 }, jobs: { OPEN: 1 } }))
+vi.mock('@/lib/public-site/home-tapin-ask', async () => {
+  const { HomeAsk } = await import('@/lib/public-site/home-ask')
+  const { homeSampleFrom: from } = await import('@/lib/public-site/home-sample')
+  const { createElement: h } = await import('react')
+  return { TapinAsk: () => h(HomeAsk, { sample: from(COUNTS) }) }
+})
+// The LearnAI section reads whether the course site is on; here it is drawn as if it were off,
+// so every answer links to the door and the page renders with no database.
+vi.mock('@/lib/public-site/home-learnai-live', async () => {
+  const { HomeLearnAI } = await import('@/lib/public-site/home-learnai')
+  const { createElement: h } = await import('react')
+  return { LiveHomeLearnAI: () => h(HomeLearnAI, { entry: null }) }
+})
+const SAMPLE = homeSampleFrom(COUNTS)
 const HTML = renderToStaticMarkup(createElement(LandingPage))
 const text = (html: string) =>
   html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim()
@@ -44,7 +64,11 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
 
   it('the homepage says free only in the hero offer, the price section and the start buttons', () => {
     // Take away the three places it may stand; nothing else may say it.
+    // Pax's ruling, 2026-12-02: the course headline "AI from Zero in 3 Hours. Free." is locked and
+    // carries the word, so the LearnAI headline is the fourth place, and only its headline.
     const rest = TEXT.split(HERO.offer).join(' ').split(PRICE.body).join(' ').split(PRICE.button).join(' ').split(START_FREE.t).join(' ')
+      .split(`${LEARN_WORDS.headline} ${LEARN_WORDS.free}`).join(' ')
+    expect(TEXT.split(`${LEARN_WORDS.headline} ${LEARN_WORDS.free}`).length - 1).toBe(1)
     expect(rest).not.toMatch(/\bfree\b/i)
     // And each of the three places is really there.
     expect(TEXT).toContain(HERO.offer)
@@ -87,12 +111,12 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
     expect(read('src/app/page.tsx')).not.toContain('<footer')
   })
 
-  it('demo and sample companies stay labeled as the demo’s, never as customers', () => {
+  it('the Ask Etyme sample is labeled as our own firm’s counts, and no invented company, customer or logo is on the page', () => {
     expect(TEXT).toContain(ASK.tag)
-    expect(ASK.tag).toBe('Demo — not a customer')
-    expect(TEXT).toContain('Corvane Packaging')
-    expect(TEXT).toContain('Demo and sample companies are labeled as such. They are not customers.')
-    expect(TEXT).toContain(ASK.cfoNote)
+    expect(ASK.tag).toBe('Counts only')
+    expect(TEXT).toContain('Tapin, our own staffing firm, running on Etyme')
+    expect(TEXT).toContain(SAMPLE_NOTE)
+    expect(TEXT).not.toMatch(/corvane/i)
     expect(TEXT).not.toMatch(/\b(?:our customers|trusted by|used by|logos?)\b/i)
   })
 
@@ -126,32 +150,63 @@ describe('The homepage says what the approved design says', () => {
     expect(HTML).not.toContain('<form')
     expect(read('src/app/(auth)/signup/page.tsx')).toContain('export default')
     const signUpLinks = [...HTML.matchAll(/href="(\/signup[^"]*)"/g)].map((m) => m[1])
-    expect(signUpLinks.length).toBeGreaterThanOrEqual(8)
+    // Seven since 2026-12-02: the doors' own call went when they joined the Ask section.
+    expect(signUpLinks.length).toBe(7)
     expect(new Set(signUpLinks)).toEqual(new Set(['/signup']))
   })
 
   it('each role card opens the Ask panel on one of its four questions', () => {
     const keys = [...HTML.matchAll(/data-q="(\w+)"/g)].map((m) => m[1])
-    expect(keys).toEqual(['pay', 'limit', 'held', 'start'])
+    expect(keys).toEqual(['bench', 'working', 'timesheets', 'jobs'])
     const asks = [...HTML.matchAll(/data-ask="(\w+)"/g)].map((m) => m[1])
     expect(asks).toEqual(ROLES.cards.map((c) => c.ask))
     for (const a of asks) expect(keys).toContain(a)
   })
 
-  it('the Ask panel and the CFO view send nothing: no request, no form, no mail', () => {
+  it('the Ask panel sends nothing: no request, no form, no mail', () => {
     expect(read('src/lib/public-site/home-ask.tsx')).not.toMatch(/fetch\(|sendBeacon|XMLHttpRequest|<form|mailto:/)
     expect(TEXT).not.toMatch(/\b(?:we(?:'ll| will)|will be) (?:email|send|reply)|\bemailed\b|\bnotified by email\b/i)
   })
 
-  it('the CFO view is closed until asked for, behind one button', () => {
-    expect(HTML).toMatch(/aria-expanded="false"[^>]*aria-controls="cfoPanel"|aria-controls="cfoPanel"[^>]*aria-expanded="false"/)
-    expect(HTML).toMatch(/id="cfoPanel" hidden=""/)
-    expect(TEXT).toContain(ASK.cfoShow)
+  it('Ask Etyme and the chat doors are one section: the question, the answer, then the same record in Teams, Google Chat and WhatsApp', () => {
+    // Sharath, 2026-12-02 (Phase 2.1): two sections became one, read in that order.
+    const sections = HTML.match(/<section\b[\s\S]*?<\/section>/g) ?? []
+    const ask = sections.find((x) => x.includes('id="ask"')) ?? ''
+    expect(ask).not.toBe('')
+    expect(HTML).not.toContain('id="doors"')
+    const t = text(ask)
+    const order = [ASK.heading, ASK.title, ASK.doorsHeading, 'Microsoft Teams', 'Google Chat', 'WhatsApp', ASK.cta]
+    const at = order.map((w) => t.indexOf(w))
+    expect(at.every((i) => i >= 0), order.join(' | ')).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    // One call at the foot of the section, not one per half.
+    expect(t.split(ASK.cta).length - 1).toBe(1)
+  })
+
+  it('Google Chat and WhatsApp say "Not live yet" beside their names, and Microsoft Teams says "Ready, not yet in use" until a real firm connects it', () => {
+    // Pax's ruling, 2026-12-02: Teams is built and no firm has connected it, so it is not called live.
+    const t = text((HTML.match(/<section\b[^>]*id="ask"[\s\S]*?<\/section>/) ?? [''])[0])
+    expect(ASK.doors.map((d) => d.h)).toEqual(['Microsoft Teams', 'Google Chat', 'WhatsApp'])
+    expect(DOOR_READY).toBe('Ready, not yet in use')
+    expect(t).toContain('Microsoft Teams Ready, not yet in use')
+    expect(t).toContain('Google Chat Not live yet')
+    expect(t).toContain('WhatsApp Not live yet')
+    expect(t).not.toContain('Microsoft Teams Not live yet')
+    expect(t.split('Not live yet').length - 1).toBe(2)
+    expect(t.split(DOOR_READY).length - 1).toBe(1)
+    expect(t).not.toMatch(/\blive now\b|\bis live\b/i)
+  })
+
+  it('there is no CFO view any more: its figures were the invented sample company’s', () => {
+    expect(HTML).not.toContain('cfoPanel')
+    expect(TEXT).not.toMatch(/CFO view/)
   })
 
   it('the page’s own words are the ones the guards read', () => {
     const all = [...homeHeroLines(), ...homeBodyLines()].join(' ')
     for (const line of [...homeHeroLines(), ...homeBodyLines()]) expect(TEXT, line).toContain(line)
+    // The sample's lines, the answer on show and the context, are on the page too.
+    expect(TEXT).toContain(SAMPLE.context)
     expect(all.length).toBeGreaterThan(2000)
   })
 })
@@ -176,6 +231,10 @@ describe('The homepage never says what it must not', () => {
 
   it('promises no speed and no result', () => {
     expect(unverifiableClaims(TEXT)).toEqual([])
-    expect(TEXT).not.toMatch(/\b(?:in (?:minutes|seconds|days|a day|an hour)|faster|instantly|overnight|save[sd]? \$?\d)/i)
+    // Pax's ruling, 2026-12-02: the course headline and the ten topic tiles are locked as written
+    // ("in 3 Hours", "Faster, sharper answers" describe the course, not a result Etyme promises).
+    let rest = TEXT.split(`${LEARN_WORDS.headline} ${LEARN_WORDS.free}`).join(' ')
+    for (const t of LEARN_TILES) rest = rest.split(t.line).join(' ')
+    expect(rest).not.toMatch(/\b(?:in (?:minutes|seconds|days|a day|an hour)|faster|instantly|overnight|save[sd]? \$?\d)/i)
   })
 })
