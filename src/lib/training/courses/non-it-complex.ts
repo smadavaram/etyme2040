@@ -66,8 +66,8 @@ export const NON_IT_COMPLEX: Level = {
               '  How cold should the cooler be for sweet corn?\n\n' +
               'Lookup in Grace’s produce binder\n' +
               '  found: care sheet, sweet corn\n' +
-              '  Keep at 32 to 34 degrees, husks on, sell within 3 days.\n\n' +
-              'The answer repeats the care sheet, word for word.',
+              '  Keep at 32°F to 34°F, husks on, sell within 3 days.\n\n' +
+              'The model writes the answer in its own words, from the care sheet it was given.',
           },
           tryIt: {
             prompt: 'A clerk asks how long peaches sit out to ripen. Which care sheet should the lookup find? Type its name.',
@@ -91,6 +91,7 @@ export const NON_IT_COMPLEX: Level = {
           intro:
             'The whole binder is too long for one prompt, so it is cut into short pieces. ' +
             'Each piece is a chunk, and the lookup brings back the chunks nearest to the question. ' +
+            'Each chunk and the question are turned into numbers that stand for meaning, so nearest means nearest in meaning, not the same words. ' +
             'If a cut lands between a care rule and its exception, the answer goes wrong. ' +
             'The model read its chunk well; the mistake happened before the model.',
           introduces: ['chunk'],
@@ -164,7 +165,7 @@ export const NON_IT_COMPLEX: Level = {
             'A clerk asks: “Can we have local strawberries on the shelf for the July cookout?” ' +
             'No chunk holds that answer, because it joins three facts from three places. ' +
             'A fact map keeps facts and the links between them, so the binder agent can follow one link to the next. ' +
-            'The map only holds the links, and one wrong link spoils every answer that follows it.',
+            'The map holds the facts and the links between them, and one wrong link spoils every answer that follows it.',
           introduces: ['fact map'],
           uses: ['chunk', 'agent'],
           example: {
@@ -639,7 +640,12 @@ export const NON_IT_COMPLEX: Level = {
               '  lookup     care sheet, mangoes         0.4 seconds\n' +
               '  fact map   valley grower, pick dates   41 seconds\n' +
               '  answer     sent after 43 seconds\n\n' +
-              'The slow step is clear: the fact map.',
+              'The slow step is clear: the fact map.\n\n' +
+              'When a fix makes answers worse\n' +
+              '  Grace’s change to the instructions ships as version 8\n' +
+              '  the request tags show version 8 was live for each bad answer\n' +
+              '  she goes back to version 7, the last one that worked\n' +
+              '  then she fixes version 8 before it goes live again',
           },
           tryIt: {
             prompt: 'A clerk says one answer took a minute. What does Grace search the trace by? Answer in a few words.',
@@ -671,7 +677,7 @@ export const NON_IT_COMPLEX: Level = {
               'Maple Mart graded set, 40 real questions\n' +
               '  “Can cut melon sit out?”   right: no, into the cooler within 2 hours\n' +
               '  “Peaches for Saturday?”    right: put them out on Thursday\n' +
-              '  code check                 every temperature is a number from 32 to 55\n\n' +
+              '  code check                 every cooler temperature is from 32°F to 40°F\n\n' +
               'Counted on its own: food left out that must be in the cooler. 0 allowed.',
           },
           tryIt: {
@@ -808,7 +814,7 @@ export const NON_IT_COMPLEX: Level = {
             'Every part of this level has a job in that. ' +
             'The example follows one large watermelon request from Milo’s yes card to the fix.',
           introduces: ['production-ready'],
-          uses: ['agent', 'request tag', 'fact map', 'graded set'],
+          uses: ['agent', 'request tag', 'fact map', 'graded set', 'model', 'fine-tuning'],
           example: {
             mono: true,
             text:
@@ -817,7 +823,12 @@ export const NON_IT_COMPLEX: Level = {
               '  find it    request tag MM-T-7104: the stock agent counted 4 on hand\n' +
               '             the fact map linked the cookout to the whole town fair\n' +
               '  fix it     Grace corrects the link, and the link gets an owner\n' +
-              '  keep it    this case joins the graded set',
+              '  keep it    this case joins the graded set\n\n' +
+              'Where a model’s habits come from, in one line\n' +
+              '  pre-training          it read a great deal of text and learned to guess the next word\n' +
+              '  fine-tuning           Grace’s kind of examples taught it one job\n' +
+              '  learning from scores  its answers were scored, and it kept more of what scored well\n' +
+              '  a change of model brings all three, so the graded set runs first',
           },
           tryIt: {
             prompt: 'Write the four steps in the order they happen: fix it, keep it fixed, see it, find it. Separate them with commas.',

@@ -127,7 +127,10 @@ export const KIDS_SIMPLE: Level = {
             'A model is a program that has read a giant pile of text. ' +
             'From all that reading, it guesses which word should come next. ' +
             'It has never walked into Maple Mart. ' +
-            'It only knows its reading, plus what you put in your prompt.',
+            'It only knows its reading, plus what you put in your prompt. ' +
+            'When it is stuck, it does not say so. ' +
+            'It answers anyway, sure of itself, and can make up a number that sounds right. ' +
+            'So always check what it says.',
           introduces: ['model'],
           uses: ['chatbot', 'prompt'],
           example: {
@@ -137,7 +140,10 @@ export const KIDS_SIMPLE: Level = {
               '  → the model puts likely words in a row\n' +
               '  → a general answer about shops\n\n' +
               'The model has never seen that shelf.\n' +
-              'It knows the number only if Ayla types it in.',
+              'It knows the number only if Ayla types it in.\n\n' +
+              'Ayla asks again, and the model says: “There are 24 seed packets.”\n' +
+              '  It sounds sure. Ayla counts the shelf: 30 packets.\n' +
+              '  The model made the number up. Count first, then trust.',
           },
           tryIt: {
             prompt: 'Finish the sentence. Say what a model learned from.',
@@ -287,7 +293,7 @@ export const KIDS_SIMPLE: Level = {
             'Reading: it looks at what is going on. ' +
             'Deciding: it chooses what to try. ' +
             'Acting: it carries out that step. ' +
-            'Learning: it writes a note about how it went. ' +
+            'Remembering: it writes a note about how it went. ' +
             'Passing on: it lets others know. ' +
             'You use the same five parts when you do a task well.',
           introduces: ['five parts'],
@@ -299,7 +305,7 @@ export const KIDS_SIMPLE: Level = {
               '  Reading      Ayla sees the poster on the floor\n' +
               '  Deciding     the tape came loose\n' +
               '  Acting       she puts it back with new tape\n' +
-              '  Learning     tape holds better on the wall than the glass\n' +
+              '  Remembering  tape holds better on the wall than the glass\n' +
               '  Passing on   she tells Milo where the poster is now',
           },
           tryIt: {
@@ -309,16 +315,16 @@ export const KIDS_SIMPLE: Level = {
               { kind: 'contains', value: 'reading', says: 'It starts with reading.' },
               { kind: 'contains', value: 'deciding', says: 'It has deciding.' },
               { kind: 'contains', value: 'acting', says: 'It has acting.' },
-              { kind: 'contains', value: 'learning', says: 'It has learning.' },
+              { kind: 'contains', value: 'remembering', says: 'It has remembering.' },
               { kind: 'contains', value: 'passing on', says: 'It ends with passing on.' },
             ],
-            expected: 'Yes: reading, deciding, acting, learning, passing on.',
+            expected: 'Yes: reading, deciding, acting, remembering, passing on.',
           },
           exercise: {
             question: 'Ayla notes that tape holds better on the wall. Which part is that?',
-            choices: ['Reading', 'Learning', 'Passing on'],
+            choices: ['Reading', 'Remembering', 'Passing on'],
             correctIndex: 1,
-            reason: 'Keeping a note of what worked is learning.',
+            reason: 'Keeping a note of what worked is remembering.',
           },
         }),
         lesson({
@@ -329,7 +335,9 @@ export const KIDS_SIMPLE: Level = {
             'A number on a list is a fact like that. ' +
             '“I think there are lots of packets” is a guess. ' +
             '“The shelf list says 30 packets” is grounded. ' +
-            'A careful agent finds the fact first, and answers second.',
+            'A careful agent finds the fact first, and answers second. ' +
+            'Answer only from the facts you found. ' +
+            'When the list shows nothing, say so and do not guess.',
           introduces: ['grounding'],
           uses: ['agent'],
           example: {
@@ -339,7 +347,10 @@ export const KIDS_SIMPLE: Level = {
               'A guess\n' +
               '  Probably, there are lots.\n\n' +
               'Grounded, by the Maple Mart seed shelf\n' +
-              '  The shelf list says 30 packets. The class has 25 learners.',
+              '  The shelf list says 30 packets. The class has 25 learners.\n\n' +
+              'Nothing found: the shelf list has no line for sunflower seeds\n' +
+              '  Wrong: There are 12 sunflower packets.\n' +
+              '  Right: The shelf list does not say.',
           },
           tryIt: {
             prompt: 'Write a grounded answer about the seed packets. Name a number somebody could check.',
@@ -523,7 +534,9 @@ export const KIDS_SIMPLE: Level = {
             'It does not happen by itself. ' +
             'A person has to set it up. ' +
             'One kind holds facts that do not change, like six herb pots in the corner. ' +
-            'Another kind is a diary, like the day the pump stopped.',
+            'Another kind is a diary, like the day the pump stopped. ' +
+            'A saved fact can be wrong or go out of date. ' +
+            'Then somebody fixes it, so the agent does not use the old fact.',
           introduces: ['memory'],
           uses: ['agent', 'record'],
           example: {
@@ -533,7 +546,9 @@ export const KIDS_SIMPLE: Level = {
               '  facts    six herb pots\n' +
               '           mint needs water most often\n' +
               '  diary    Tuesday: the water pump stopped at noon\n' +
-              '           Tuesday: Milo fixed it and wrote it down',
+              '           Tuesday: Milo fixed it and wrote it down\n\n' +
+              'Out of date: the class added two pots, so now there are eight.\n' +
+              '  Fix the fact to eight herb pots.',
           },
           tryIt: {
             prompt: '“The plant corner has six herb pots.” Where does that go? Type facts or diary.',
@@ -592,6 +607,7 @@ export const KIDS_SIMPLE: Level = {
             'The context window is all the text a model looks at for one question. ' +
             'Instructions, earlier chat, notes and the answer all share that space. ' +
             'Think of it as a budget. It has a limit. ' +
+            'Its size is measured in tokens. A token is a small piece of a word. ' +
             'In a long pile, facts in the middle get missed the most. ' +
             'Facts at the start or the end are read best.',
           introduces: ['context window'],
@@ -632,7 +648,9 @@ export const KIDS_SIMPLE: Level = {
             'Three good notes do better than thirty. ' +
             'Now try the move-it test. ' +
             'Lift the key note up to the top, then ask once more. ' +
-            'A new answer means the note’s spot was the trouble.',
+            'A new answer means the note’s spot was the trouble. ' +
+            'When a chat gets too long for the window, the software swaps the old part for a short summary. ' +
+            'The summary keeps the key facts, like the new visit day.',
           introduces: ['move-it test'],
           uses: ['context window'],
           example: {
@@ -721,7 +739,7 @@ export const KIDS_SIMPLE_TRY_SAMPLES: Record<string, { right: string; wrong: str
   'kids-1-1-4': { right: 'software', wrong: 'model' },
   'kids-1-1-5': { right: 'Every morning the class hangs up their coats.', wrong: 'We like art.' },
   'kids-1-1-6': { right: 'An agent does the steps of a small job.', wrong: 'An agent is nice.' },
-  'kids-1-2-1': { right: 'reading, deciding, acting, learning, passing on', wrong: 'reading, acting' },
+  'kids-1-2-1': { right: 'reading, deciding, acting, remembering, passing on', wrong: 'reading, acting' },
   'kids-1-2-2': { right: 'The shelf list says 30 packets.', wrong: 'There are lots of packets.' },
   'kids-1-2-3': { right: 'Milo, may the order agent order 40 packets? Please say yes or no.', wrong: 'Ordered the packets.' },
   'kids-1-2-4': { right: 'When the job splits into parts that can run at once.', wrong: 'More agents are always better.' },

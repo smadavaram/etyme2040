@@ -54,11 +54,17 @@ export function wordsOf(t: Track): string {
   return out.join('\n')
 }
 
-export const mentionsPrice = (text: string): boolean => PRICE.test(text)
+/**
+ * A line labeled as an example price is the IT track's worked token-spend
+ * illustration (course QA item 20), never a price for the course itself.
+ */
+export const EXAMPLE_PRICE_LINE = /example prices?\b/i
+export const mentionsPrice = (text: string): boolean =>
+  PRICE.test(text.split('\n').filter((l) => !EXAMPLE_PRICE_LINE.test(l)).join('\n'))
 
-/** The words a slot shows where a lesson has no video. */
-export function videoSlotWords(v: { sourceUrl?: string; storedFileId?: string } | null | undefined): string {
-  return v && (v.sourceUrl || v.storedFileId) ? 'Watch the video' : 'Video coming'
+/** The words a video slot shows; null where a lesson has no video, and then no slot is drawn at all. */
+export function videoSlotWords(v: { sourceUrl?: string; storedFileId?: string } | null | undefined): string | null {
+  return v && (v.sourceUrl || v.storedFileId) ? 'Watch the video' : null
 }
 
 /**

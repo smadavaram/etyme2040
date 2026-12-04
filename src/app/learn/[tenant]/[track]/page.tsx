@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { trackOf, lessonsOf, VERSION } from '@/lib/training/courses/index'
+import { FIRST_LEVEL_HEADING, HIGHER_LEVELS_HEADING, HIGHER_GOOD_AT } from '@/lib/training/courses/outcomes'
 import { OPENING_CARDS, NOT_LIVE_YET, trackIsOpen } from '@/lib/training/courses/opening'
 
 /** A track's own page: what you will be good at, and the first lesson. */
@@ -22,8 +23,10 @@ export default async function TrackPage({ params }: { params: Promise<{ tenant: 
     <section>
       <p className="text-sm tabular-nums" style={{ color: '#6B6862' }}>{VERSION}</p>
       <h1 className="text-3xl mt-1 mb-4" style={{ fontFamily: "'Iowan Old Style', Palatino, Georgia, serif" }}>{t.title}</h1>
-      <h2 className="text-lg font-semibold mb-2">What you will be good at</h2>
-      <ul className="list-disc pl-5 space-y-1 mb-6">{t.goodAt.map((g) => <li key={g}>{g}</li>)}</ul>
+      <h2 className="text-lg font-semibold mb-2">{FIRST_LEVEL_HEADING}</h2>
+      <ul className="list-disc pl-5 space-y-1">{t.goodAt.map((g) => <li key={g}>{g}</li>)}</ul>
+      <h2 className="text-lg font-semibold mt-4 mb-2" data-higher-levels>{HIGHER_LEVELS_HEADING}</h2>
+      <ul className="list-disc pl-5 space-y-1 mb-6">{HIGHER_GOOD_AT.map((o) => <li key={o.line}>{o.line}</li>)}</ul>
       {first && <a className="learn-run inline-block" href={`/learn/${tenant}/${t.key}/${first.lesson.key}`}>Start the first lesson</a>}
     </section>
   )

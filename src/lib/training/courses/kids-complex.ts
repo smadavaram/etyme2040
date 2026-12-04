@@ -97,7 +97,7 @@ export const KIDS_COMPLEX: Level = {
           intro:
             'All the how-to cards together are too long for one prompt. ' +
             'So Ayla splits the text into small parts, and each part is a chunk. ' +
-            'For each question, the lookup returns the few chunks nearest to it in meaning. ' +
+            'The lookup turns meaning into numbers and returns the chunks nearest the question in meaning. ' +
             'The gift wrap card lists four steps, one after another. ' +
             'The cut fell after step 2, so steps 3 and 4 sat in another chunk.',
           introduces: ['chunk'],
@@ -183,7 +183,7 @@ export const KIDS_COMPLEX: Level = {
               '  garden maker   --delivers on-->  Mondays\n' +
               '  science fair   --is on-->        Friday\n\n' +
               'Monday comes before Friday, so a Monday delivery is in time.\n' +
-              'The answer: yes, if they are ordered by Monday.',
+              'The answer: yes, if the order is in before Monday’s delivery.',
           },
           tryIt: {
             prompt: 'Write one link: magnets are made by the toy maker. Write it as item --made by--> maker.',
@@ -428,7 +428,7 @@ export const KIDS_COMPLEX: Level = {
           intro:
             'The order agent plans which kits to buy for the fair. ' +
             'Ayla scores each plan with one point for each day no shelf is empty. ' +
-            'The order agent learns to plan far too many kits, and its score goes up. ' +
+            'The order agent plans far too many kits, because that scores best, and its score goes up. ' +
             'When the score goes up and the plan gets worse, that is a score trick. ' +
             'With several counted parts, a bad result on one part still shows in the total.',
           introduces: ['score trick'],
@@ -444,7 +444,7 @@ export const KIDS_COMPLEX: Level = {
               'Held in code, so no score can move it: more than 8 boxes needs Milo to say yes.',
           },
           tryIt: {
-            prompt: 'Score A counts only days with no empty shelf. What will the order agent learn to plan?',
+            prompt: 'Score A counts only days with no empty shelf. What plan will score best?',
             starter: '',
             rules: [
               { kind: 'containsAny', values: ['too many', 'more', 'extra', 'lots', 'a lot'], says: 'It says the plan has too many kits.' },
@@ -466,7 +466,7 @@ export const KIDS_COMPLEX: Level = {
             'A computer has a main chip that does a few hard steps, each after the last. ' +
             'It can also have a graphics chip, first made to draw pictures on a screen. ' +
             'It can do thousands of small sums all at one time. ' +
-            'Running a model means millions of small sums, which is why models use graphics chips. ' +
+            'Running a model means billions of small sums for each word, so models use graphics chips. ' +
             'The main chip does the jobs around the model, one by one.',
           introduces: ['graphics chip'],
           uses: ['model', 'agent'],
@@ -627,7 +627,12 @@ export const KIDS_COMPLEX: Level = {
               '  J-318  card picked    craft card, written last year\n' +
               '  J-318  tool used      shelf finder, no reply\n' +
               '  J-318  reply given    “shelf 2”, the old spot\n\n' +
-              'All three lines carry J-318, so Ayla sees the old card was picked.',
+              'All three lines carry J-318, so Ayla sees the old card was picked.\n\n' +
+              'When a fix makes it worse\n' +
+              '  each line also says which version of the instructions was used\n' +
+              '  Ayla’s new instructions, version 5, give more wrong shelves\n' +
+              '  the job numbers show version 5 was used for each wrong one\n' +
+              '  she goes back to version 4, the one that worked, and fixes 5 after',
           },
           tryIt: {
             prompt: 'A helper got a wrong shelf for one question. What does Ayla search the trace by?',
@@ -799,7 +804,7 @@ export const KIDS_COMPLEX: Level = {
             'Someone sees it, finds the cause, fixes it, and makes sure it cannot happen again. ' +
             'This example uses parts from all three chapters of this level.',
           introduces: ['production-ready'],
-          uses: ['agent', 'job number', 'lookup', 'check date', 'answer sheet'],
+          uses: ['agent', 'job number', 'lookup', 'check date', 'answer sheet', 'model', 'fine-tuning', 'practice set'],
           example: {
             mono: true,
             text:
@@ -808,7 +813,11 @@ export const KIDS_COMPLEX: Level = {
               '  find it    job number J-517: the lookup used the delivery card\n' +
               '             that card’s check date was in March\n' +
               '  fix it     Milo updates the card, and code skips cards past their check date\n' +
-              '  keep it fixed  the clay question goes on the answer sheet',
+              '  keep it fixed  the clay question goes on the answer sheet\n\n' +
+              'How every model in this story was made\n' +
+              '  pre-training          it read a giant pile of books and web pages, and now it can guess what word comes next\n' +
+              '  fine-tuning           a practice set showed it one job\n' +
+              '  learning from scores  its answers got scores, and it did more of what scored well',
           },
           tryIt: {
             prompt: 'Steps: keep it fixed, fix it, see it, find it. Type them first to last, split by commas.',

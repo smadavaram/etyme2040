@@ -108,7 +108,7 @@ export const NON_IT_SIMPLE: Level = {
           },
           exercise: {
             question: 'Which prompt will get Grace a useful answer?',
-            choices: ['Fruit stuff?', 'How long do pears keep in a fridge at 4 degrees?'],
+            choices: ['Fruit stuff?', 'How long do pears keep in a fridge at 34°F?'],
             correctIndex: 1,
             reason: 'It asks one thing and says which fruit and how cold.',
           },
@@ -121,7 +121,9 @@ export const NON_IT_SIMPLE: Level = {
             'A model is a program that learned how words go together by reading a huge amount of text. ' +
             'It writes an answer one likely word after another. ' +
             'It has never stood in the Maple Mart walk-in fridge. ' +
-            'It knows only what it learned, and what your prompt tells it.',
+            'It knows only what it learned, and what your prompt tells it. ' +
+            'When it does not know, it still answers in a sure voice, and it may make the answer up. ' +
+            'So check any number it gives against the real reading before you act on it.',
           introduces: ['model'],
           uses: ['chatbot', 'prompt'],
           example: {
@@ -131,7 +133,11 @@ export const NON_IT_SIMPLE: Level = {
               '  → the model writes likely words, one after another\n' +
               '  → a general answer about fridges\n\n' +
               'The model has never seen the Maple Mart fridge thermometer.\n' +
-              'It knows today’s reading only if Grace puts it in her prompt.',
+              'It knows today’s reading only if Grace puts it in her prompt.\n\n' +
+              'Grace asks: What did the walk-in fridge read at 7 am?\n' +
+              '  the model: “It read 38°F at 7 am.”\n' +
+              '  It sounds sure. The thermometer list says 45°F, too warm.\n' +
+              '  The model made the number up. Check the list first.',
           },
           tryIt: {
             prompt: 'Finish the sentence: say what a model learned from.',
@@ -165,8 +171,8 @@ export const NON_IT_SIMPLE: Level = {
             text:
               'Grace asks      Is the walk-in fridge cold enough?\n' +
               'Reply 1         a request: read the walk-in fridge thermometer\n' +
-              'The software    reads the Maple Mart thermometer: 3 degrees\n' +
-              'Reply 2         Yes, it reads 3 degrees, inside the safe range.',
+              'The software    reads the Maple Mart thermometer: 37°F\n' +
+              'Reply 2         Yes, it reads 37°F, inside the safe range.',
           },
           tryIt: {
             prompt: 'Who does the request inside a reply? Type one word: model or software.',
@@ -240,8 +246,8 @@ export const NON_IT_SIMPLE: Level = {
               'A chatbot\n' +
               '  writes Grace one line of advice and is done\n\n' +
               'An agent on the Maple Mart freezers\n' +
-              '  reads the back freezer: 9 degrees, too warm\n' +
-              '  sees it read minus 18 an hour ago\n' +
+              '  reads the back freezer: 15°F, too warm\n' +
+              '  sees it read 0°F an hour ago\n' +
               '  asks Ana to move the frozen peas, after Milo says yes\n' +
               '  asks Milo to book the repair, and Milo says yes\n' +
               '  done: nothing frozen is left in the warm freezer',
@@ -274,7 +280,7 @@ export const NON_IT_SIMPLE: Level = {
           intro:
             'An agent needs five parts around it to be useful. ' +
             'Reading: it takes in what is in front of it. Deciding: it works out what to do next. ' +
-            'Acting: it does the step through software. Learning: it keeps notes on what worked. ' +
+            'Acting: it does the step through software. Remembering: it keeps notes on what worked. The model itself does not change. ' +
             'Passing on: it tells the next person what they need to know. ' +
             'A careful worker uses the same five parts in any job.',
           introduces: ['five parts'],
@@ -286,7 +292,7 @@ export const NON_IT_SIMPLE: Level = {
               '  Reading      Grace sees water under the salad stand\n' +
               '  Deciding     it is a leak, not a spill\n' +
               '  Acting       she puts out the wet floor sign and shuts the water off\n' +
-              '  Learning     the pipe leaks when the water is turned up high\n' +
+              '  Remembering  the pipe leaks when the water is turned up high\n' +
               '  Passing on   she tells the evening team',
           },
           tryIt: {
@@ -296,16 +302,16 @@ export const NON_IT_SIMPLE: Level = {
               { kind: 'contains', value: 'reading', says: 'It starts with reading.' },
               { kind: 'contains', value: 'deciding', says: 'It has deciding.' },
               { kind: 'contains', value: 'acting', says: 'It has acting.' },
-              { kind: 'contains', value: 'learning', says: 'It has learning.' },
+              { kind: 'contains', value: 'remembering', says: 'It has remembering.' },
               { kind: 'contains', value: 'passing on', says: 'It ends with passing on.' },
             ],
-            expected: 'Yes: reading, deciding, acting, learning, passing on.',
+            expected: 'Yes: reading, deciding, acting, remembering, passing on.',
           },
           exercise: {
             question: 'Grace notes that the pipe leaks when the water is turned up high. Which part is that?',
-            choices: ['Reading', 'Learning', 'Passing on'],
+            choices: ['Reading', 'Remembering', 'Passing on'],
             correctIndex: 1,
-            reason: 'Keeping a note of what worked, or what went wrong, is learning.',
+            reason: 'Keeping a note of what worked, or what went wrong, is remembering.',
           },
         }),
         lesson({
@@ -314,8 +320,9 @@ export const NON_IT_SIMPLE: Level = {
           intro:
             'Grounding means tying an answer to a fact somebody can check, like a number on a list. ' +
             '“The fridge is fine” is a guess. ' +
-            '“The thermometer list says 3 degrees at 7 am” is grounded. ' +
-            'A good agent looks the fact up before it says anything.',
+            '“The thermometer list says 37°F at 7 am” is grounded. ' +
+            'A good agent looks the fact up before it says anything. ' +
+            'Answer only from what was found. If the list has nothing on it, say so instead of guessing.',
           introduces: ['grounding'],
           uses: ['agent'],
           example: {
@@ -325,7 +332,10 @@ export const NON_IT_SIMPLE: Level = {
               'A guess\n' +
               '  It should be, it usually is.\n\n' +
               'Grounded, in the Maple Mart produce section\n' +
-              '  The thermometer list says 3 degrees at 7 am. Safe is 1 to 5.',
+              '  The thermometer list says 37°F at 7 am. Safe is 34°F to 40°F.\n\n' +
+              'Nothing found: the list has no reading for the deli fridge today\n' +
+              '  Wrong: The deli fridge is at 38°F.\n' +
+              '  Right: The list has no reading for the deli fridge today.',
           },
           tryIt: {
             prompt: 'Write a grounded answer about the salad fridge. Name a number you could check.',
@@ -338,7 +348,7 @@ export const NON_IT_SIMPLE: Level = {
           },
           exercise: {
             question: 'Milo asks about the salad fridge. Which answer is grounded?',
-            choices: ['The fridge is always fine', 'The thermometer list shows 3 degrees at 7 am', 'Nobody has complained'],
+            choices: ['The fridge is always fine', 'The thermometer list shows 37°F at 7 am', 'Nobody has complained'],
             correctIndex: 1,
             reason: 'It names a fact on a list that anybody can check.',
           },
@@ -385,7 +395,7 @@ export const NON_IT_SIMPLE: Level = {
             'Start with one agent. It is easier to follow and to fix. ' +
             'One agent suits a single question or a short note. ' +
             'Several agents working together are called a multi-agent setup. ' +
-            'Use one only when a job has separate parts that can run at the same time. ' +
+            'Use several only when a job has separate parts that can run at the same time. ' +
             'Each handoff can lose a detail, so somebody checks the finished work, as a supervisor would.',
           introduces: ['multi-agent'],
           uses: ['agent'],
@@ -397,7 +407,7 @@ export const NON_IT_SIMPLE: Level = {
               '  the stock agent   counts the fruit crates, and only counts\n' +
               '  a second agent    plans longer summer hours for the team\n' +
               '  a third agent     writes the new shelf labels\n' +
-              '  the order agent   the only agent that places orders\n' +
+              '  the order agent   is the only agent that places orders\n' +
               '  the manager agent joins the work, and Grace checks it\n\n' +
               'A detail can drop out at every handoff.',
           },
@@ -433,7 +443,7 @@ export const NON_IT_SIMPLE: Level = {
               'Skill card in the Maple Mart produce section\n' +
               '  Job: the morning fridge check\n' +
               '  1  read each fridge’s thermometer\n' +
-              '  2  compare it with the safe range, 1 to 5 degrees\n' +
+              '  2  compare it with the safe range, 34°F to 40°F\n' +
               '  3  if one is warm, tell Grace at once\n' +
               '  4  write every reading on the fridge list',
           },
@@ -505,7 +515,8 @@ export const NON_IT_SIMPLE: Level = {
             'It does not happen by itself: somebody has to build it. ' +
             'Some of it is facts that stay true, like Grace being certified to drive the forklift. ' +
             'Some of it is a diary of what happened, like the day the cold room door stuck. ' +
-            'Software that searches stored notes is a place to keep memory, not the memory itself.',
+            'Software that searches stored notes is a place to keep memory, not the memory itself. ' +
+            'A stored fact can be wrong or go out of date, so somebody updates it, removes it, or corrects it.',
           introduces: ['memory'],
           uses: ['agent', 'record'],
           example: {
@@ -515,7 +526,9 @@ export const NON_IT_SIMPLE: Level = {
               '  facts    certified to drive the forklift\n' +
               '           leads the fresh produce section\n' +
               '  diary    Wednesday: the cold room door stuck at 2 pm\n' +
-              '           Wednesday: Grace freed it and wrote it down',
+              '           Wednesday: Grace freed it and wrote it down\n\n' +
+              'Out of date: the forklift certificate ends in June.\n' +
+              '  Give the fact an end date, and update it when Grace renews.',
           },
           tryIt: {
             prompt: '“Grace is certified to drive the forklift.” Is that a fact or a diary note? Type one word: facts or diary.',
@@ -573,6 +586,7 @@ export const NON_IT_SIMPLE: Level = {
             'The context window is everything the model reads for one question. ' +
             'It holds the instructions, the chat so far, any notes, and room for the answer. ' +
             'Think of it as a budget: it has a limit. ' +
+            'The budget is counted in tokens, which are small pieces of words. ' +
             'A key fact in the middle of a long pile is missed more often than one at the start or end. ' +
             'More to read also takes longer, just as a long pile of notes does for a person.',
           introduces: ['context window'],
@@ -610,7 +624,8 @@ export const NON_IT_SIMPLE: Level = {
             'Put the most important message first, and ask the question again at the end. ' +
             'A few good messages beat a big pile. ' +
             'Then try the move-it test: move the key message to the top and ask again. ' +
-            'If the answer changes, where it sat was the problem, not the fact itself.',
+            'If the answer changes, where it sat was the problem, not the fact itself. ' +
+            'When a long chat outgrows the window, the software swaps its oldest part for a short summary that keeps the key facts.',
           introduces: ['move-it test'],
           uses: ['context window'],
           example: {
@@ -643,10 +658,10 @@ export const NON_IT_SIMPLE: Level = {
           title: 'The same ideas at work: Etyme',
           intro:
             'Etyme is a system that keeps the facts of contract work in one place. ' +
+            'It is a real product, made by the company that made this course, and it is shown here only as an example. ' +
             'Its record holds where you work, each timesheet you file and each paper you sign. ' +
             'The ideas in this level work the same way there, in any line of work. ' +
-            'Your hours are grounded in what you filed. ' +
-            'Your week waits for a person’s approval before you are paid.',
+            'Your hours are grounded in what you filed, and your week waits for a person’s approval before you are paid.',
           introduces: ['Etyme'],
           uses: ['record', 'timesheet', 'grounding', 'approval'],
           example: {
@@ -734,8 +749,8 @@ export const NON_IT_SIMPLE_TRY_SAMPLES: Record<string, { right: string; wrong: s
   'nonit-1-1-4': { right: 'software', wrong: 'model' },
   'nonit-1-1-5': { right: 'Every morning Grace checks the fridge thermometers.', wrong: 'Grace sells fruit.' },
   'nonit-1-1-6': { right: 'An agent does the steps of a small job for Grace.', wrong: 'An agent is helpful.' },
-  'nonit-1-2-1': { right: 'reading, deciding, acting, learning, passing on', wrong: 'reading, acting' },
-  'nonit-1-2-2': { right: 'The fridge read 3 degrees at 7 am.', wrong: 'The fridge is probably fine.' },
+  'nonit-1-2-1': { right: 'reading, deciding, acting, remembering, passing on', wrong: 'reading, acting' },
+  'nonit-1-2-2': { right: 'The fridge read 37°F at 7 am.', wrong: 'The fridge is probably fine.' },
   'nonit-1-2-3': { right: 'Milo, may the soft pears go to the food bank? Say yes to go ahead.', wrong: 'Threw the pears out.' },
   'nonit-1-2-4': { right: 'When the parts are separate and run at the same time.', wrong: 'More agents are always better.' },
   'nonit-1-2-5': { right: 'Job: wipe the scales. 1 turn them off. 2 wipe them with a damp cloth.', wrong: 'Job: be tidy.' },

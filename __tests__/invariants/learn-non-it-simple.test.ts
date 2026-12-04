@@ -43,8 +43,8 @@ describe('Non-IT, the Simple level: its shape', () => {
     expect(LEVEL.project.checklist.length).toBeGreaterThanOrEqual(6)
     expect(new Set(LEVEL.project.checklist).size).toBe(LEVEL.project.checklist.length)
   })
-  it('every lesson works without a video, and its slot reads Video coming', () => {
-    for (const l of lessons) expect(videoSlotWords(l.video), l.key).toBe('Video coming')
+  it('every lesson works without a video, and shows no video slot until one exists', () => {
+    for (const l of lessons) expect(videoSlotWords(l.video), l.key).toBeNull()
   })
   it('the track opens with what you will be good at, each line starting with a plain verb', () => {
     for (const g of NON_IT_GOOD_AT) expect(g, g).toMatch(/^(Explain|File|Write|Find|Say|Check|Read|Plan) /)
@@ -106,7 +106,7 @@ describe('Non-IT, the Simple level: one new idea a step', () => {
   it('the level teaches the first module’s ideas: an agent works in a loop, five parts, one agent first, memory is built, and the window has a limit', () => {
     const intro = (t: string) => lessons.find((x) => x.introduces[0] === t)!.intro
     expect(intro('agent')).toMatch(/picks a step.*reads what happened.*picks again/)
-    expect(intro('five parts')).toMatch(/Reading.*Deciding.*Acting.*Learning.*Passing on/)
+    expect(intro('five parts')).toMatch(/Reading.*Deciding.*Acting.*Remembering.*Passing on/)
     expect(intro('multi-agent')).toMatch(/^Start with one agent/)
     expect(intro('memory')).toMatch(/does not happen by itself/)
     expect(intro('context window')).toMatch(/budget/)
@@ -195,7 +195,7 @@ describe('Non-IT, the Simple level: the agreed limits', () => {
       expect(text, l.key).not.toMatch(/\bagent \d +orders\b/)
     }
     const ex = lessons.find((l) => l.introduces[0] === 'multi-agent')!.example.text
-    expect(ex).toMatch(/the order agent +the only agent that places orders/)
+    expect(ex).toMatch(/the order agent +is the only agent that places orders/)
     expect(ex).toMatch(/the stock agent +counts the fruit crates, and only counts/)
   })
   it('the Non-IT card is live, its track being complete', () => {

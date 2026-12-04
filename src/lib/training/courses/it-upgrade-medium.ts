@@ -50,7 +50,14 @@ export const IT_UPGRADE_MEDIUM: Level = {
               'The model writes a tool call\n' +
               '  place_order(item: milk, cases: 12, supplier: dairy)\n\n' +
               'Other code sends the order to the dairy.\n' +
-              'Milo’s model only wrote the request.',
+              'Milo’s model only wrote the request.\n\n' +
+              'Two tool calls at once\n' +
+              '  check_stock(item: bread)  and  check_stock(item: eggs)\n' +
+              '  neither needs the other’s answer, so both run side by side\n\n' +
+              'What comes back is short and plain\n' +
+              '  ordered: 12 cases, arrives Wednesday\n' +
+              '  if it fails: dairy closed, try again after 6 am\n' +
+              '  never the dairy’s whole web page, which buries the one fact',
           },
           tryIt: {
             prompt: 'Milo’s agent wants 12 cases of milk from the dairy. Write the tool call: the tool’s name and its inputs.',
@@ -357,7 +364,8 @@ export const IT_UPGRADE_MEDIUM: Level = {
             'Milo connects six servers to his order agent, with sixty tools between them. ' +
             'At start, the agent loads every tool description before it reads the task. ' +
             'It still works, but it is slower, spends more and picks the wrong tool more often. ' +
-            'That slow loss of sharpness is context rot.',
+            'Context rot is that loss of sharpness as the context grows longer, whatever fills it. ' +
+            'Too many tools is one cause.',
           introduces: ['context rot'],
           uses: ['agent', 'tool description'],
           example: {
@@ -404,10 +412,9 @@ export const IT_UPGRADE_MEDIUM: Level = {
               '          never mark down a cake ordered for a party\n' +
               '          write each markdown in the till log\n\n' +
               'At start the agent reads one line. At 6 pm it opens the steps.\n\n' +
-              'Which one, if any\n' +
-              '  label agent: prints one shelf label from a typed name    neither\n' +
-              '  skill    written by the person who knows the job, no new release\n' +
-              '  server   software Milo must run, update and keep secure',
+              'A label agent that prints one shelf label from a typed name needs neither.\n' +
+              'A skill is written by the person who knows the job, with no new release.\n' +
+              'A server is software Milo must run, update and keep secure.',
           },
           tryIt: {
             prompt: 'Write the header of a Maple Mart skill for marking down bread: its name, then one line on when to use it.',
@@ -566,7 +573,17 @@ export const IT_UPGRADE_MEDIUM: Level = {
               'After: one request from the till helper\n' +
               '  who is asking  ->  budget left  ->  hide card numbers\n' +
               '  ->  pick a model (another provider if one is down)\n' +
-              '  ->  receipt: app, model, time taken, spend',
+              '  ->  receipt: app, model, time taken, spend\n\n' +
+              'Never sent to a model, from any app\n' +
+              '  personal data   a shopper’s name, phone number or home address\n' +
+              '  pay details     a card number, a bank account, a staff pay rate\n' +
+              '  health notes    a staff sick note, a shopper’s allergy\n' +
+              '  instead         send a reference like shopper 4471, or leave it out\n' +
+              '  hiding at the gateway is a second guard, not the first\n\n' +
+              'Answers kept at the gateway\n' +
+              '  exact match     the same request again: the saved answer, no model call\n' +
+              '  by meaning      “milk left?” and “how much milk is left?”: one saved answer\n' +
+              '  only for answers that stay true between the two asks',
           },
           tryIt: {
             prompt: 'Write where the till helper sends its model request now.',
@@ -588,7 +605,7 @@ export const IT_UPGRADE_MEDIUM: Level = {
           key: 'it-2-6-5',
           title: 'Counting what each call spends',
           intro:
-            'A model reads and writes text in small pieces. Each piece is a token, often a short word or part of one. ' +
+            'You met tokens with the budget in the Simple level: the small pieces a model reads and writes. ' +
             'Requests differ hugely in size, so the AI gateway counts tokens, not just requests. ' +
             'It knows which app spent them, and stops an app that passes its budget.',
           introduces: ['token'],

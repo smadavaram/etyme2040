@@ -249,10 +249,14 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
             expected: 'Stopped by a check. The supplier was not on Milo’s list.',
           },
           exercise: {
-            question: 'What does a trace let Milo do?',
-            choices: ['Order faster', 'Tell apart why something went wrong', 'Skip the checks'],
+            question: 'An order fails at Maple Mart, and the trace shows the call went out with boxes: 6 and no answer came back. Where is the fault?',
+            choices: [
+              'The model picked the wrong tool',
+              'The supplier’s system, since the call left with the right tool and number',
+              'A check stopped it',
+            ],
             correctIndex: 1,
-            reason: 'A trace keeps every step, so four look-alike problems can be told apart.',
+            reason: 'The trace rules out the model’s choice and the checks, so the fault is the supplier’s system.',
           },
         }),
       ],
@@ -374,7 +378,8 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
           intro:
             'Every tool description takes room in the context window, before the job is even read. ' +
             'With dozens loaded, the helper still works, but slower and less sharp. ' +
-            'That slow decline is called context rot. ' +
+            'Context rot is the drop in how well a model works as its context grows longer. ' +
+            'Too many tools is one cause of it. ' +
             'More choices also mean more wrong choices.',
           introduces: ['context rot'],
           uses: ['tool description', 'context window', 'connection server'],
@@ -572,10 +577,11 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
           key: 'entry-2-6-4',
           title: 'One door for every model call',
           intro:
-            'Every agent decision is a call to a model, and at Maple Mart they add up. ' +
+            'Every judgment an agent makes is a call to a model, and at Maple Mart they add up. ' +
+            'A check written in code decides without one. ' +
             'An AI gateway is one shared door that every call goes through. ' +
-            'It checks who is asking and how much budget is left, picks the model, and keeps a receipt. ' +
-            'It can switch to another model provider when one is down, and hide a card number first.',
+            'It checks who is asking and the budget left, picks the model, keeps a receipt, and can switch provider or hide a card number. ' +
+            'Because every call goes through it, the gateway is a single point of failure: if it stops, every helper stops.',
           introduces: ['AI gateway'],
           uses: ['agent', 'model'],
           example: {
@@ -589,7 +595,13 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
               '  budget left         yes\n' +
               '  hide                a card number becomes ****\n' +
               '  model               a general model, or another if one is down\n' +
-              '  receipt kept        helper, model, time taken',
+              '  receipt kept        helper, model, time taken\n\n' +
+              'Never put these in a request\n' +
+              '  personal data   a shopper’s name, phone number or where she lives\n' +
+              '  pay details     a card number, a bank account, what a worker is paid\n' +
+              '  health notes    a sick note, an allergy, a doctor’s letter\n' +
+              '  instead         use a reference, like shopper 2210, or leave it out\n' +
+              '  the gateway’s hiding is a second guard, not the first',
           },
           tryIt: {
             prompt: 'The order agent needs a model. Where does it send its request first? Answer in a sentence.',
@@ -601,10 +613,10 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
             expected: 'To the AI gateway, which checks it and then calls a model.',
           },
           exercise: {
-            question: 'Every call goes through one AI gateway. What must Milo take care of?',
-            choices: ['Nothing, it never stops', 'Keeping the gateway running, since every helper needs it', 'Giving each helper its own door again'],
+            question: 'The AI gateway stops for ten minutes at lunch. What happens to the order agent and the notice agent?',
+            choices: ['Only the order agent waits', 'Both wait, because the gateway is a single point of failure', 'Neither, each finds its own way to a model'],
             correctIndex: 1,
-            reason: 'One shared door means every helper waits when it stops, so it is run with care.',
+            reason: 'Every call goes through the one door, so when it stops every helper stops, and Milo keeps it running with care.',
           },
         }),
         lesson({
@@ -612,7 +624,7 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
           title: 'Counting what each call spends',
           intro:
             'Requests come in very different sizes, so counting them is not enough. ' +
-            'A model reads and writes in small pieces of words, and each piece is a token. ' +
+            'You met tokens with the budget in the Simple level: the small pieces of words a model reads and writes. ' +
             'The AI gateway counts tokens for each helper, against its budget. ' +
             'A helper that runs past its budget is stopped, and Milo is told which one.',
           introduces: ['token'],
@@ -637,14 +649,14 @@ export const ENTRY_LEVEL_MEDIUM: Level = {
             expected: 'The news helper. Two long requests spent more than two hundred short ones.',
           },
           exercise: {
-            question: 'An order fails at Maple Mart. Where do you look?',
+            question: 'The news helper is stopped at noon for its budget, day after day. What is the best fix?',
             choices: [
-              'Only at the model',
-              'At the model’s choice, the checks, the connection server, the supplier’s system and the AI gateway',
-              'Nowhere, you order again',
+              'Raise its budget every morning',
+              'Summarize only the new messages, so each request spends fewer tokens',
+              'Hand the summaries to the shift helper',
             ],
             correctIndex: 1,
-            reason: 'A failed tool call can start in any of those five places, and the trace shows which.',
+            reason: 'Smaller requests keep it inside its budget, while the other two only move or hide the spend.',
           },
         }),
       ],

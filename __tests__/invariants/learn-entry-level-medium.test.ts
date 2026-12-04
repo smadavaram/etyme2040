@@ -44,8 +44,8 @@ describe('Entry Level, the Medium level: its shape', () => {
     expect(new Set(LEVEL.project.checklist).size).toBe(LEVEL.project.checklist.length)
     expect(LEVEL.project.checklist.join('\n')).toMatch(/needs neither/)
   })
-  it('every lesson works without a video, and its slot reads Video coming', () => {
-    for (const l of lessons) expect(videoSlotWords(l.video), l.key).toBe('Video coming')
+  it('every lesson works without a video, and shows no video slot until one exists', () => {
+    for (const l of lessons) expect(videoSlotWords(l.video), l.key).toBeNull()
   })
   it('the Entry Level track reads Simple then Medium, and the card is live', () => {
     const track = trackOf('entry')!
@@ -105,7 +105,9 @@ describe('Entry Level, the Medium level: one new idea a step', () => {
     expect(intro('must-not list').intro).toMatch(/fixed rule wins any clash/)
     expect(intro('system map').intro).toMatch(/not by people’s job titles/)
     expect(intro('handoff').intro).toMatch(/never guessed/)
-    expect(intro('token').exercise.choices[1]).toMatch(/model’s choice, the checks, the connection server, the supplier’s system and the AI gateway/)
+    expect(intro('trace').exercise.question).toMatch(/An order fails at Maple Mart/)
+    expect(intro('token').exercise.question).not.toMatch(/order fails/)
+    expect(intro('AI gateway').intro).toMatch(/single point of failure/)
   })
   it('no Entry Level Medium lesson names MCP, and the level never says a term the Complex level builds', () => {
     for (const l of lessons) expect(allOf(l), l.key).not.toMatch(/\bMCP\b|model context protocol/i)

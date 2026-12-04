@@ -61,14 +61,14 @@ export const NON_IT_MEDIUM: Level = {
               'The model chose the tool and filled in the details. That is all it did.',
           },
           tryIt: {
-            prompt: 'Grace wants 2 crates of avocados from hill orchard. Write the tool call the model would write.',
-            starter: '',
+            prompt: 'Grace wants 2 crates of avocados from hill orchard. Fill in the details the model would put in its tool call, in plain words. At work you never type the code-shaped line yourself: the model writes it, and the firm’s IT team builds the tool.',
+            starter: 'item: , crates: , supplier: ',
             rules: [
-              { kind: 'contains', value: 'order_produce', says: 'It names the ordering tool.' },
               { kind: 'contains', value: 'avocado', says: 'It names the item Grace wants.' },
               { kind: 'contains', value: '2', says: 'It gives the number of crates.' },
+              { kind: 'contains', value: 'hill', says: 'It names the supplier, hill orchard.' },
             ],
-            expected: 'Right. The model names the tool and its details, and the program places the order.',
+            expected: 'Right. Those are the details the model puts in the tool call, and the program places the order.',
           },
           exercise: {
             question: 'The avocado order reaches the orchard. Which part of the order agent sent it?',
@@ -383,7 +383,8 @@ export const NON_IT_MEDIUM: Level = {
             'Grace knows a walk-in packed to the door goes bad faster, because the cold air cannot move. ' +
             'Tool tags fill the context window the same way, before the agent even reads the task. ' +
             'With dozens loaded, it still works, but slowly and with more mistakes. ' +
-            'That slow decline is context rot, and the fix is loading only the tools this job uses.',
+            'Context rot is that slow decline as the context window fills, whatever fills it. ' +
+            'Too many tools is one cause, and the fix here is loading only the tools this job uses.',
           introduces: ['context rot'],
           uses: ['tool description', 'context window', 'agent'],
           example: {
@@ -409,7 +410,7 @@ export const NON_IT_MEDIUM: Level = {
             question: 'Milo plans to join every new server to every agent, just in case. What will Grace see?',
             choices: ['Faster answers', 'Slower answers and more wrong tools', 'No change at all'],
             correctIndex: 1,
-            reason: 'Each extra tag takes room before the task is read, which is how context rot sets in.',
+            reason: 'Each extra tag fills the window before the task is read, and a fuller window is how context rot sets in.',
           },
         }),
         lesson({
@@ -595,7 +596,13 @@ export const NON_IT_MEDIUM: Level = {
               '  budget        still inside today’s amount\n' +
               '  hidden        the grower’s home phone number, now ****\n' +
               '  model         the usual one is down, so the spare one\n' +
-              '  receipt       caller, model used, time taken',
+              '  receipt       caller, model used, time taken\n\n' +
+              'Never send these to a model\n' +
+              '  personal data   a grower’s home address, a shopper’s phone number\n' +
+              '  pay details     a bank account, a card number, a worker’s pay\n' +
+              '  health notes    a worker’s sick note, a shopper’s allergy\n' +
+              '  do instead      write grower 12 or shopper 3, or leave the detail out\n' +
+              '  hiding at the gateway catches a slip; it is not the plan',
           },
           tryIt: {
             prompt: 'The label agent needs a model. Where does its request go first? Answer in a sentence.',
@@ -618,7 +625,7 @@ export const NON_IT_MEDIUM: Level = {
           title: 'Paying by the word, not by the question',
           intro:
             'A one-line question and a season of notes use very different amounts of work, so counting questions misleads Milo. ' +
-            'A model reads and writes in small pieces of words, and each piece is a token. ' +
+            'You met tokens in the Simple level, where the reading budget was counted in them. ' +
             'The AI gateway counts each agent’s tokens against its budget. ' +
             'An agent that hits its budget stops, and Milo is told which agent it was.',
           introduces: ['token'],
@@ -675,7 +682,7 @@ export const NON_IT_MEDIUM: Level = {
 
 /** For each try-it: one input its rules accept and one they refuse. */
 export const NON_IT_MEDIUM_TRY_SAMPLES: Record<string, { right: string; wrong: string }> = {
-  'nonit-2-4-1': { right: 'order_produce(item: avocados, crates: 2, supplier: hill orchard)', wrong: 'The avocados are ordered.' },
+  'nonit-2-4-1': { right: 'item: avocados, crates: 2, supplier: hill orchard', wrong: 'The avocados are ordered.' },
   'nonit-2-4-2': { right: 'does: counts crates in the walk-in cooler; use it when you need a count', wrong: 'does: counts' },
   'nonit-2-4-3': { right: 'shape', wrong: 'numbers' },
   'nonit-2-4-4': { right: 'The corn order is placed by the ordering program.', wrong: 'The corn order is placed by the model.' },

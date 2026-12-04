@@ -162,9 +162,9 @@ describe('the course content format', () => {
     for (const t of COURSES[0].tracks) expect(mentionsPrice(wordsOf(t)), t.key).toBe(false)
     expect(mentionsPrice('It costs $50 a seat')).toBe(true)
   })
-  it('a lesson with no video reads Video coming and one with a video says to watch it', () => {
-    expect(videoSlotWords(null)).toBe('Video coming')
-    expect(videoSlotWords(undefined)).toBe('Video coming')
+  it('a lesson with no video draws no video slot, and one with a video says to watch it', () => {
+    expect(videoSlotWords(null)).toBeNull()
+    expect(videoSlotWords(undefined)).toBeNull()
     expect(videoSlotWords({ sourceUrl: 'https://example.invalid/v' })).toBe('Watch the video')
     expect(lessonsOf(trackOf('it-upgrade')!)[0].lesson.video ?? null).toBeNull()
   })
@@ -300,7 +300,8 @@ describe('what the learning site never does', () => {
   it('no screen, route or content file under the learning site reads or says a price', () => {
     // shape.ts holds the detector itself, and is read by the content test above.
     for (const f of learnFiles.filter((x) => !x.endsWith('courses/shape.ts'))) {
-      const code = src(f)
+      // A line labeled as an example price is the IT track's worked token-spend illustration, not a price for the course.
+      const code = src(f).split('\n').filter((l) => !/example prices?\b/i.test(l)).join('\n')
       expect(code, f).not.toMatch(/\.price\b|\bprice:|currency|\bper seat\b|\$\s?\d/i)
     }
   })

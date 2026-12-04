@@ -66,22 +66,26 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
               'Lookup in the staff guide\n' +
               '  found: Breaks, weekends\n' +
               '  Saturday breaks start after 11:30.\n\n' +
-              'The reply quotes that part of the guide.',
+              'The reply quotes that part of the guide.\n\n' +
+              'The parts of the staff guide\n' +
+              '  Breaks, weekends    when a break may start\n' +
+              '  Closing, freezers   how to shut each freezer at night\n' +
+              '  The till            opening and counting the till',
           },
           tryIt: {
-            prompt: 'Nia asks how to shut the ice freezer at night. Which part of the staff guide should the lookup find? Type its name.',
+            prompt: 'Nia asks how to shut the ice freezer at night. Which part of the staff guide, listed above, should the lookup find? Type its name.',
             starter: '',
             rules: [
               { kind: 'containsAny', values: ['freezer', 'closing'], says: 'It names the freezer or closing part.' },
               { kind: 'maxWords', value: 6, says: 'It is a short name.' },
             ],
-            expected: 'The closing part about the freezer. The reply rests on what the lookup finds.',
+            expected: 'Closing, freezers. The reply rests on what the lookup finds.',
           },
           exercise: {
-            question: 'Why does the helper do a lookup first?',
-            choices: ['To make the reply longer', 'The model never learned Maple Mart’s own rules', 'To slow Nia down'],
+            question: 'The helper skips the lookup and answers Nia’s break question anyway. What is the risk?',
+            choices: ['The reply is too short', 'A sure-sounding answer that is not Maple Mart’s rule', 'Nia gets no reply at all'],
             correctIndex: 1,
-            reason: 'The model only knows Maple Mart’s rules if the lookup puts them in the prompt.',
+            reason: 'The model never learned Maple Mart’s own rules, so without the lookup it answers from general text.',
           },
         }),
         lesson({
@@ -90,6 +94,7 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
           intro:
             'The staff guide is too long to add whole, so it is cut into small pieces. ' +
             'Each piece is a chunk, and the lookup finds the chunks closest to the question. ' +
+            'Each chunk and the question are turned into numbers that stand for meaning, so closest means closest in meaning, not the same words. ' +
             'A bad cut can split a rule from the line that changes it. ' +
             'Then the reply is wrong, though the model did nothing wrong.',
           introduces: ['chunk'],
@@ -117,7 +122,7 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
             question: 'A reply is wrong, but the model read its chunks well. Where do you look first?',
             choices: ['At the model', 'At how the guide was cut and what the lookup found', 'At Nia'],
             correctIndex: 1,
-            reason: 'Most wrong replies like this start before the model, in the cut or the lookup.',
+            reason: 'Many wrong replies like this start before the model, in the cut or the lookup.',
           },
         }),
         lesson({
@@ -153,7 +158,7 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
             question: 'What does a fact map do?',
             choices: ['Decides the answer by itself', 'Stores facts and the links between them', 'Counts the shelves'],
             correctIndex: 1,
-            reason: 'It holds the links, and the helper follows them to join facts.',
+            reason: 'It holds the facts and the links between them, and the helper follows the links to join facts.',
           },
         }),
         lesson({
@@ -578,7 +583,12 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
               '  model        reads it as March 4\n' +
               '  reply        March 4\n\n' +
               'The supplier meant April 3. It writes the day first.\n' +
-              'Fix: the server now writes the month as a word.',
+              'Fix: the server now writes the month as a word.\n\n' +
+              'When a fix makes things worse\n' +
+              '  each step also writes the version of the instructions it used\n' +
+              '  a new version, number 8, gives more wrong replies\n' +
+              '  the request numbers show version 8 was live for each wrong one\n' +
+              '  Nia goes back to version 7, the last one that worked, then fixes 8',
           },
           tryIt: {
             prompt: 'Nia’s reply was wrong. What do you search for to see every step of her question? Answer in a few words.',
@@ -674,7 +684,7 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
             'The next step is testing, on purpose, for what it should not do. ' +
             'A prompt injection is a trick message, written to make the model ignore its instructions. ' +
             'It can sit in a question, or hide in a supplier’s note the helper reads. ' +
-            'It fails here because the model only proposes, and code checks every act.',
+            'It fails here because the model only proposes, and code checks every act, though code stops a harmful act, not a harmful reply.',
           introduces: ['prompt injection'],
           uses: ['model', 'agent', 'rule'],
           example: {
@@ -747,7 +757,7 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
             'Every part of this level plays its part. ' +
             'The example follows one wrong order from the first sign to the fix.',
           introduces: ['production-ready'],
-          uses: ['agent', 'request number', 'answer key'],
+          uses: ['agent', 'request number', 'answer key', 'model', 'fine-tuning'],
           example: {
             mono: true,
             text:
@@ -756,7 +766,12 @@ export const ENTRY_LEVEL_COMPLEX: Level = {
               '  find it    request number MM-Q-5240: the stock agent counted 0\n' +
               '             a new shelf label was read as a new item\n' +
               '  fix it     the new label now points to oat drink\n' +
-              '  keep it    this case goes into the answer key',
+              '  keep it    this case goes into the answer key\n\n' +
+              'How a model got its habits, drawn once\n' +
+              '  pre-training          it read a huge amount of text and learned to guess the next word\n' +
+              '  fine-tuning           worked examples taught it one job\n' +
+              '  learning from scores  its replies were scored, and it kept more of what scored well\n' +
+              '  a new model brings all three with it, so test it before it goes live',
           },
           tryIt: {
             prompt: 'Put the four steps in order, with commas: fix it, see it, keep it fixed, find it.',
@@ -824,7 +839,7 @@ export const ENTRY_LEVEL_RECAP: { goodAt: string; youDid: string }[] = [
 
 /** For each try-it: one input its rules accept and one they refuse. */
 export const ENTRY_COMPLEX_TRY_SAMPLES: Record<string, { right: string; wrong: string }> = {
-  'entry-3-7-1': { right: 'Closing: the ice freezer', wrong: 'Breaks, weekends' },
+  'entry-3-7-1': { right: 'Closing, freezers', wrong: 'Breaks, weekends' },
   'entry-3-7-2': { right: 'The rule and its exception were cut apart.', wrong: 'The model is lazy today.' },
   'entry-3-7-3': { right: 'bananas --comes from--> fruit supplier', wrong: 'bananas and fruit' },
   'entry-3-7-4': { right: 'MCP', wrong: 'glue code' },

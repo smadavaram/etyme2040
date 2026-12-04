@@ -68,10 +68,10 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             expected: 'Yes. A chatbot reads a question like that and writes one answer.',
           },
           exercise: {
-            question: 'Nia asks a chatbot how to greet a customer. What does the chatbot do?',
-            choices: ['It greets the customer for her', 'It writes one answer and stops', 'It opens the till'],
+            question: 'The card reader stops, and Nia asks a chatbot what to tell the line of customers. Who speaks to the customers?',
+            choices: ['The chatbot, once it has answered', 'Nia, using the answer it wrote', 'Nobody until the reader works'],
             correctIndex: 1,
-            reason: 'A chatbot only answers, so the doing is still left to Nia.',
+            reason: 'A chatbot writes one answer and stops, so the doing is still left to Nia.',
           },
         }),
         lesson({
@@ -117,7 +117,9 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             'A model is a program that learned how words go together by reading a huge amount of text. ' +
             'It writes an answer one likely word after another. ' +
             'It has never seen the staff room at Maple Mart. ' +
-            'It knows only what it learned, and what your prompt tells it.',
+            'It knows only what it learned, and what your prompt tells it. ' +
+            'When it does not know, it still answers in a sure voice, and it may make the answer up. ' +
+            'So check what it says against the real list before you act on it.',
           introduces: ['model'],
           uses: ['chatbot', 'prompt'],
           example: {
@@ -127,7 +129,11 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
               '  → the model picks likely words, one by one\n' +
               '  → a general answer about breaks\n\n' +
               'The model has never seen the Maple Mart shift list.\n' +
-              'It knows the list only if Nia puts it in her prompt.',
+              'It knows the list only if Nia puts it in her prompt.\n\n' +
+              'Nia asks: Who covers my shift on Saturday?\n' +
+              '  the model: “Sam covers your Saturday shift.”\n' +
+              '  It sounds sure. The shift list says Jo.\n' +
+              '  The model made the name up. Check the shift list first.',
           },
           tryIt: {
             prompt: 'Finish the sentence: say what a model learned from.',
@@ -269,7 +275,7 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
           intro:
             'An agent needs five parts around it to be useful. ' +
             'Reading: it takes in what is in front of it. Deciding: it works out what to do next. ' +
-            'Acting: it does the step through software. Learning: it keeps notes on what worked. ' +
+            'Acting: it does the step through software. Remembering: it keeps notes on what worked. The model itself does not change. ' +
             'Passing on: it tells the next person what they need to know. ' +
             'A new worker uses the same five parts on a first shift.',
           introduces: ['five parts'],
@@ -281,7 +287,7 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
               '  Reading      Nia sees the scarf on the counter\n' +
               '  Deciding     it goes in the lost and found box\n' +
               '  Acting       she writes it in the lost and found book\n' +
-              '  Learning     most things are picked up the next day\n' +
+              '  Remembering  most things are picked up the next day\n' +
               '  Passing on   she tells the morning cashier',
           },
           tryIt: {
@@ -291,16 +297,16 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
               { kind: 'contains', value: 'reading', says: 'It starts with reading.' },
               { kind: 'contains', value: 'deciding', says: 'It has deciding.' },
               { kind: 'contains', value: 'acting', says: 'It has acting.' },
-              { kind: 'contains', value: 'learning', says: 'It has learning.' },
+              { kind: 'contains', value: 'remembering', says: 'It has remembering.' },
               { kind: 'contains', value: 'passing on', says: 'It ends with passing on.' },
             ],
-            expected: 'Yes: reading, deciding, acting, learning, passing on.',
+            expected: 'Yes: reading, deciding, acting, remembering, passing on.',
           },
           exercise: {
-            question: 'Nia tells the morning cashier about the scarf. Which part is that?',
-            choices: ['Reading', 'Learning', 'Passing on'],
-            correctIndex: 2,
-            reason: 'Telling the next person what they need to know is passing on.',
+            question: 'A shopper says the drinks cooler is leaking. Nia puts a wet-floor sign next to it. Which part is that?',
+            choices: ['Reading', 'Acting', 'Passing on'],
+            correctIndex: 1,
+            reason: 'Seeing the leak was reading, and putting the sign out is the step itself, which is acting.',
           },
         }),
         lesson({
@@ -310,7 +316,8 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             'Grounding means tying an answer to a fact somebody can check, like a number on a list. ' +
             '“We have enough bags” is a guess. ' +
             '“The stock list says 3 boxes of bags” is grounded. ' +
-            'A good agent looks the fact up before it says anything.',
+            'A good agent looks the fact up before it says anything. ' +
+            'Answer only from what was found. If the list has nothing on it, say so instead of guessing.',
           introduces: ['grounding'],
           uses: ['agent'],
           example: {
@@ -320,7 +327,10 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
               'A guess\n' +
               '  Probably, we usually do.\n\n' +
               'Grounded, at Maple Mart\n' +
-              '  The stock list says 3 boxes. Saturday uses about 2.',
+              '  The stock list says 3 boxes. Saturday uses about 2.\n\n' +
+              'Nothing found: the stock list has no line for gift bags\n' +
+              '  Wrong: We have plenty of gift bags.\n' +
+              '  Right: The stock list does not show gift bags.',
           },
           tryIt: {
             prompt: 'Write a grounded answer about the paper bags. Name a number you could check.',
@@ -332,10 +342,10 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             expected: 'Yes. A number from the list is a fact somebody can check.',
           },
           exercise: {
-            question: 'Milo asks about bags. Which answer is grounded?',
-            choices: ['We are fine for bags', 'The stock list shows 3 boxes of bags', 'Bags are never a problem'],
+            question: 'Milo asks if there is enough tape for Saturday. The stock list has no line for tape. Which answer is grounded?',
+            choices: ['We always have plenty of tape', 'The stock list does not show tape', 'About 2 rolls, probably'],
             correctIndex: 1,
-            reason: 'It names a fact on a list that anybody can check.',
+            reason: 'When the list has nothing, a grounded answer says so instead of guessing.',
           },
         }),
         lesson({
@@ -380,7 +390,7 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             'Start with one agent. It is easier to follow and to fix. ' +
             'One agent suits a single question or a short note. ' +
             'Several agents working together are called a multi-agent setup. ' +
-            'Use one only when a job has separate parts that can run at the same time. ' +
+            'Use several only when a job has separate parts that can run at the same time. ' +
             'Each handoff can lose a detail, so somebody checks the finished work.',
           introduces: ['multi-agent'],
           uses: ['agent'],
@@ -499,7 +509,8 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             'It does not happen by itself: somebody has to build it. ' +
             'Some of it is facts that stay true, like Nia never working Sundays. ' +
             'Some of it is a diary of what happened, like the day the till jammed. ' +
-            'Software that searches stored notes is a place to keep memory, not the memory itself.',
+            'Software that searches stored notes is a place to keep memory, not the memory itself. ' +
+            'A stored fact can be wrong or go out of date, so somebody updates it, removes it, or corrects it.',
           introduces: ['memory'],
           uses: ['agent', 'record'],
           example: {
@@ -509,7 +520,9 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
               '  facts    never works Sundays\n' +
               '           trained on the till\n' +
               '  diary    Tuesday: the till jammed at 4 pm\n' +
-              '           Tuesday: Nia reset it and wrote it down',
+              '           Tuesday: Nia reset it and wrote it down\n\n' +
+              'Out of date: in May Nia starts working Sundays.\n' +
+              '  Update the fact the same day, or the agent plans her week wrong.',
           },
           tryIt: {
             prompt: '“Nia never works Sundays.” Is that a fact or a diary note? Type one word: facts or diary.',
@@ -567,6 +580,7 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             'The context window is everything the model reads for one question. ' +
             'It holds the instructions, the chat so far, any notes, and room for the answer. ' +
             'Think of it as a budget: it has a limit. ' +
+            'The budget is counted in tokens, which are small pieces of words. ' +
             'A key fact in the middle of a long pile is missed more often than one at the start or end. ' +
             'More to read also takes longer.',
           introduces: ['context window'],
@@ -604,7 +618,8 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
             'Put the most important message first, and ask the question again at the end. ' +
             'A few good messages beat a big pile. ' +
             'Then try the move-it test: move the key message to the top and ask again. ' +
-            'If the answer changes, where it sat was the problem.',
+            'If the answer changes, where it sat was the problem. ' +
+            'When a long chat outgrows the window, the software swaps its oldest part for a short summary that keeps the key facts.',
           introduces: ['move-it test'],
           uses: ['context window'],
           example: {
@@ -637,10 +652,10 @@ export const ENTRY_LEVEL_SIMPLE: Level = {
           title: 'The same ideas at work: Etyme',
           intro:
             'Etyme is a system that keeps the facts of contract work in one place. ' +
+            'It is a real product, made by the company that made this course, and it is shown here only as an example. ' +
             'Its record holds where you work, each timesheet you file and each paper you sign. ' +
             'The ideas in this level work the same way there. ' +
-            'Your hours are grounded in what you filed. ' +
-            'Your week waits for a person’s approval before you are paid.',
+            'Your hours are grounded in what you filed, and your week waits for a person’s approval before you are paid.',
           introduces: ['Etyme'],
           uses: ['record', 'timesheet', 'grounding', 'approval'],
           example: {
@@ -728,7 +743,7 @@ export const ENTRY_SIMPLE_TRY_SAMPLES: Record<string, { right: string; wrong: st
   'entry-1-1-4': { right: 'software', wrong: 'model' },
   'entry-1-1-5': { right: 'Every night Nia wipes down the till counter.', wrong: 'Nia helps customers.' },
   'entry-1-1-6': { right: 'An agent does the steps of a small job for Nia.', wrong: 'An agent is friendly.' },
-  'entry-1-2-1': { right: 'reading, deciding, acting, learning, passing on', wrong: 'reading, deciding' },
+  'entry-1-2-1': { right: 'reading, deciding, acting, remembering, passing on', wrong: 'reading, deciding' },
   'entry-1-2-2': { right: 'We have bags: the stock list says 3 boxes.', wrong: 'We probably have bags.' },
   'entry-1-2-3': { right: 'Milo, may I swap Nia and Sam on Saturday? Say yes to go ahead.', wrong: 'Swapped the shift.' },
   'entry-1-2-4': { right: 'When the parts are separate and run at the same time.', wrong: 'More agents are always better.' },
