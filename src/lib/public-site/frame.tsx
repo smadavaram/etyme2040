@@ -147,7 +147,8 @@ export function HomeFooter({ links }: { links: { t: string; href: string }[] }) 
   )
 }
 
-function FooterRow({ links }: { links: { t: string; href: string }[] }) {
+/** The footer's one row, apart from page analytics, for pages that count no visits (the learning site). */
+export function FooterRow({ links = FOOTER_LINKS }: { links?: { t: string; href: string }[] } = {}) {
   return (
     <footer className="border-t border-etyme-rule">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

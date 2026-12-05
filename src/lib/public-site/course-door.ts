@@ -69,10 +69,37 @@ export const LEDGER = {
  * One sentence per deployment, never per address: a reply that differs
  * for an address already on file tells a stranger who has signed up.
  */
-export function thanksSays(mailCanLeave: boolean): string {
+export function thanksSays(mailCanLeave: boolean, packApproved = true): string {
+  if (mailCanLeave && packApproved) return 'Thank you. If the address is right, one confirmation is on its way, and we write again when the course opens.'
   return mailCanLeave
-    ? 'Thank you. If the address is right, one confirmation is on its way, and we write again when the course opens.'
+    ? 'Thank you. You are on the list. We send no email until our letters are approved, so nothing will arrive yet.'
     : 'Thank you. You are on the list. No email can be sent from here yet, so nothing will arrive until it can.'
+}
+
+// ── Starting a track: the email first (decision 158, item 2) ────────
+
+/**
+ * The browser's own place on the course: a signed cookie naming the lead,
+ * never the address. It is how a returning learner is recognized, so the
+ * page never has to say whether an address is on file.
+ */
+export const LEARNER_COOKIE = 'etyme_learner'
+export const LEARNER_COOKIE_DAYS = 365
+
+export function learnerToken(leadId: string, secret: string): string {
+  const mac = createHmac('sha256', secret).update(`course-learner:${leadId}`).digest('hex')
+  return `${leadId}.${mac}`
+}
+
+/** The lead a cookie names, or null when it was not signed here. */
+export function leadIdFromToken(token: string | null | undefined, secret: string): string | null {
+  if (!token || !secret) return null
+  const dot = token.lastIndexOf('.')
+  if (dot <= 0) return null
+  const leadId = token.slice(0, dot)
+  const want = Buffer.from(learnerToken(leadId, secret))
+  const got = Buffer.from(token)
+  return want.length === got.length && timingSafeEqual(want, got) ? leadId : null
 }
 
 export const UNSUBSCRIBED_SAYS =

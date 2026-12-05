@@ -170,3 +170,4 @@ built, every release check, every walk and every deploy.
 | 152 | Corvane is back as the demo company; the Learn AI header tab and tile links — 2026-12-02 | 471 | [152-corvane-back-learnai-tab-and-tiles-2026-12-02.md](152-corvane-back-learnai-tab-and-tiles-2026-12-02.md) |
 | 154 | Course QA round 1: fix it all — 2026-12-03 | 414 | [154-course-qa-round-1-2026-12-03.md](154-course-qa-round-1-2026-12-03.md) |
 | 157 | Tenant pages become job board, bench and feed — 2026-12-04 | 845 | [157-tenant-pages-job-board-bench-feed-2026-12-04.md](157-tenant-pages-job-board-bench-feed-2026-12-04.md) |
+| 158 | A professional learning site, aligned with the main site — 2026-12-05 | 619 | [158-professional-learning-site-aligned-with-the-main-site-2026-12-05.md](158-professional-learning-site-aligned-with-the-main-site-2026-12-05.md) |
