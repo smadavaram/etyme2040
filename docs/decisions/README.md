@@ -169,3 +169,4 @@ built, every release check, every walk and every deploy.
 | 151 | Decisions closed: placement consent, inline "+ Add", PR #631, LearnAI placement and email rules — 2026-12-02 | 330 | [151-decisions-closed-2026-12-02.md](151-decisions-closed-2026-12-02.md) |
 | 152 | Corvane is back as the demo company; the Learn AI header tab and tile links — 2026-12-02 | 471 | [152-corvane-back-learnai-tab-and-tiles-2026-12-02.md](152-corvane-back-learnai-tab-and-tiles-2026-12-02.md) |
 | 154 | Course QA round 1: fix it all — 2026-12-03 | 414 | [154-course-qa-round-1-2026-12-03.md](154-course-qa-round-1-2026-12-03.md) |
+| 157 | Tenant pages become job board, bench and feed — 2026-12-04 | 845 | [157-tenant-pages-job-board-bench-feed-2026-12-04.md](157-tenant-pages-job-board-bench-feed-2026-12-04.md) |

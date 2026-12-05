@@ -12,8 +12,9 @@ import { speaksForItself } from '@/lib/public-site/speaks'
 import { offersJoinBench } from '@/lib/public-site/join-bench'
 import {
   mayShowPublicly, benchFreeNow, freeSummary, firmContact, offersAsk, type FirmContact,
-  STARTED_STATES, trackRecord,
+  STARTED_STATES, trackRecord, benchCardIdentity,
 } from '@/lib/public-site/firm-page'
+import type { CardIdentity } from '@/lib/consultant-portfolio/show-on-page'
 
 /**
  * What the world sees at tecwyn.etyme.com.
@@ -45,6 +46,11 @@ import {
  */
 
 import { lookFor, type SiteLook } from './public-site/site-look'
+import {
+  boardJobs, feedSays, specializationAreas, evidenceAreas, readOwnerAreas,
+  type SpecializationArea, type AreaEvidence, type OwnerArea, newestFeed, jobPostedLines, latestYes, JOB_PUBLISHED, JOB_UNPUBLISHED,
+  type BoardJob, type FeedItem,
+} from './public-site/board'
 
 export type Audience = 'SUPPLIERS' | 'TALENT_AND_BUYERS'
 
@@ -65,8 +71,14 @@ export interface ComingFree {
   location: string | null
   freeOn: string
   daysUntilFree: number
-  /** No name. A public page is not a place to put somebody's identity. */
+  /** Never a client's name: "Currently on assignment" or nothing. */
   provenAt: string | null
+  /** Her name, only where `benchCardIdentity` allows it on this firm's page. */
+  name?: string | null
+  /** Her https photo address, only where `benchCardIdentity` allows it. */
+  photoUrl?: string | null
+  /** The bench listing this card is, so "Ask about this consultant" lands on it (record 157). Never a person's id. */
+  listingId?: string
 }
 
 export interface PublicSite {
@@ -114,6 +126,12 @@ export interface PublicSite {
   doorLearn?: DoorLearn
   /** The tenant's stored template, branding and pages (record 111). The layout always applies; the look only while the Owner's yes covers it. */
   look: SiteLook
+  /** Record 157: the jobs the firm marked public. A staffing firm's page only; empty elsewhere. */
+  board: BoardJob[]
+  /** Record 157: newest first, each line naming the record row it is read from. A staffing firm's page only. */
+  feed: FeedItem[]
+  /** Record 157, Amendment 3: the firm's specialization areas, in the order the board and the bench group under. Empty where the record proves none and the Owner named none. */
+  areas: SpecializationArea[]
 }
 
 const READABLE: Record<string, string> = {
@@ -284,6 +302,7 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
       siteLiveAt: true, networkVerifiedAt: true, domain: true, domainVerified: true,
       claimedAt: true, _count: { select: { contexts: { where: { roleId: { not: null } } } } },
       siteTagline: true, siteIntro: true, siteHeadings: true, siteWrittenBy: true,
+      siteSpecializations: true,
       // The contact the firm set at setup. Never a CompanyInCharge email:
       // that is a person's own address.
       phone: true, accountsEmail: true,
@@ -496,13 +515,16 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
       ),
       comingFree: [],
       comingFreeSummary: null,
+      board: [],
+      feed: [],
+      areas: [],
     }
   }
 
   // ── Talking to candidates, clients and peer firms ───────────────────
   // A firm's courses are never read here: its public page never says it
   // trains people, because a client can open it (record 69).
-  const [rollingOff, benchListings] = await Promise.all([
+  const [rollingOff, benchListings, boardRows, startedLines, completed, jobEvents, areaEvidence] = await Promise.all([
     prisma.sellContract.findMany({
       where: {
         companyId: company.id,
@@ -520,12 +542,12 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
             id: true, name: true,
             consultant: {
               select: {
-                headline: true, skills: true, location: true, rateFloor: true,
+                headline: true, skills: true, location: true, rateFloor: true, photoUrl: true,
                 listings: {
                   where: { revokedAt: null },
                   select: {
-                    companyId: true, state: true, revokedAt: true, staysUntil: true,
-                    showInMatches: true, showBeforeFree: true,
+                    id: true, companyId: true, state: true, revokedAt: true, staysUntil: true,
+                    showInMatches: true, showBeforeFree: true, showNameOnPageAt: true, showPhotoOnPageAt: true,
                   },
                 },
               },
@@ -542,10 +564,57 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
       orderBy: { grantedAt: 'desc' },
       take: 40,
       select: {
+        id: true, grantedAt: true, companyId: true,
         state: true, revokedAt: true, staysUntil: true, showInMatches: true, showBeforeFree: true,
-        consultant: { select: { personId: true, headline: true, skills: true, location: true } },
+        showNameOnPageAt: true, showPhotoOnPageAt: true,
+        consultant: {
+          select: {
+            personId: true, headline: true, skills: true, location: true, photoUrl: true,
+            person: { select: { name: true } },
+          },
+        },
       },
     }),
+    // Record 157: only what the firm marked public. A job with no flag is
+    // never read here, so it cannot leak by a later mistake in the page.
+    prisma.requirement.findMany({
+      where: { companyId: company.id, openToNetwork: true, status: 'OPEN' },
+      orderBy: { createdAt: 'desc' },
+      take: 40,
+      select: {
+        id: true, title: true, skills: true, location: true, workMode: true, poolRole: true,
+        openToNetwork: true, status: true, createdAt: true, endClientVisible: true,
+        endClientCompany: { select: { id: true, name: true } },
+        mirroredFrom: { select: { companyId: true, status: true } },
+      },
+    }),
+    // Placements that started, for the feed: no person, no client, no rate.
+    prisma.sellContract.findMany({
+      where: { companyId: company.id, state: { in: [...STARTED_STATES] }, startDate: { lte: now } },
+      orderBy: { startDate: 'desc' },
+      take: 20,
+      select: { id: true, startDate: true, projectOrder: { select: { podProject: { select: { onSite: true } } } } },
+    }),
+    // A course finished at this firm, only where its learning door is open:
+    // otherwise its page never says it trains anybody (record 69).
+    learnOpen(company)
+      ? prisma.enrollment.findMany({
+          where: { companyId: company.id, status: 'COMPLETED', completedAt: { not: null, lte: now } },
+          orderBy: { completedAt: 'desc' },
+          take: 20,
+          select: { id: true, completedAt: true, course: { select: { title: true, isPublic: true } } },
+        })
+      : Promise.resolve([] as { id: string; completedAt: Date | null; course: { title: string; isPublic: boolean } }[]),
+    // The Owner's yes and take-downs (record 157, record 158 "Also ruled"):
+    // "Job posted" is dated by her yes, never by the day the job was typed.
+    prisma.event.findMany({
+      where: { companyId: company.id, subjectType: 'Requirement', type: { in: [JOB_PUBLISHED, JOB_UNPUBLISHED] } },
+      orderBy: { occurredAt: 'desc' },
+      take: 200,
+      select: { type: true, subjectId: true, occurredAt: true },
+    }),
+    // Record 157, Amendment 3: the rows that prove the firm's strength.
+    evidenceOf(company.id, now),
   ])
   const benchPeople = benchListings.map((l) => l.consultant.personId)
   const working = new Set(
@@ -558,6 +627,8 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
   )
 
   const rows: RollingOff[] = []
+  const listingOf = new Map<string, string>()
+  const shownOf = new Map<string, CardIdentity>()
   for (const c of rollingOff) {
     if (!c.endDate || !c.person.consultant) continue
     // Outcome work: the member is the firm's own work, never named or rated here.
@@ -567,6 +638,9 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
     // on the open internet: the person's own yes, and their yes to being
     // shown beyond this firm (an INVITED listing is nobody's yes yet).
     if (!listing || !mayShowPublicly(listing, now, true)) continue
+    listingOf.set(c.person.id, listing.id)
+    // Her name and photo: her own yes for this firm, through the one rule.
+    shownOf.set(c.person.id, benchCardIdentity(company.id, listing, { name: c.person.name, photoUrl: c.person.consultant.photoUrl ?? null }))
 
     rows.push({
       contractId: c.id,
@@ -589,11 +663,13 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
   const freeNow = benchFreeNow(
     benchListings.map((l) => ({
       personId: l.consultant.personId,
+      listingId: l.id,
       headline: l.consultant.headline,
       skills: l.consultant.skills,
       location: l.consultant.location,
       listing: l,
       working: working.has(l.consultant.personId),
+      identity: benchCardIdentity(company.id, l, { name: l.consultant.person?.name ?? null, photoUrl: l.consultant.photoUrl ?? null }),
     })),
     now,
     new Set(free.map((r) => r.personId))
@@ -611,8 +687,37 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
       // that they are working rather than benched, which is the signal a
       // buyer actually reads.
       provenAt: r.proven ? 'Currently on assignment' : null,
+      name: shownOf.get(r.personId)?.name ?? null,
+      photoUrl: shownOf.get(r.personId)?.photoUrl ?? null,
+      ...(listingOf.has(r.personId) ? { listingId: listingOf.get(r.personId)! } : {}),
     })),
   ]
+  // Record 157. The board, then the feed: every line names its row.
+  const yesOf = latestYes(jobEvents)
+  const board = boardJobs(boardRows.map((r) => ({ ...r, endClient: r.endClientCompany, publishedAt: yesOf.get(r.id) ?? null })))
+  const day = (d: Date) => d.toISOString().slice(0, 10)
+  const feed = newestFeed([
+    ...jobPostedLines(jobEvents, new Map(board.map((j) => [j.id, j.title]))),
+    ...benchListings
+      .filter((l) => mayShowPublicly(l, now, false))
+      .map((l) => ({
+        kind: 'BENCH_ADDED' as const, says: feedSays('BENCH_ADDED', l.consultant.headline), on: day(l.grantedAt),
+        source: { type: 'BenchListing' as const, id: l.id },
+      })),
+    ...startedLines
+      .filter((c) => !isHiddenTeamLine(c))
+      .map((c) => ({
+        kind: 'PLACEMENT_MADE' as const, says: feedSays('PLACEMENT_MADE', null), on: day(c.startDate),
+        source: { type: 'SellContract' as const, id: c.id },
+      })),
+    ...completed.map((e) => ({
+      kind: 'COURSE_COMPLETED' as const,
+      says: feedSays('COURSE_COMPLETED', e.course.isPublic ? e.course.title : null),
+      on: day(e.completedAt!),
+      source: { type: 'Enrollment' as const, id: e.id },
+    })),
+  ])
+
   const mayExtend = summarize(free).uncertain
   const comingFreeSummary = comingFree.length > 0
     ? `${freeSummary(comingFree)}${mayExtend > 0 ? ` ${mayExtend} may extend instead.` : ''}`
@@ -635,5 +740,56 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
     reputation: null,
     comingFree,
     comingFreeSummary,
+    board,
+    feed,
+    areas: specializationAreas(areaEvidence, readOwnerAreas(company.siteSpecializations)),
   }
+}
+
+/**
+ * The rows on a firm's record that prove a specialization (record 157,
+ * Amendment 3), each with the skills it carries: a placement it started
+ * (or completed, once ended), and a person on its bench who granted it her
+ * listing. Nothing from another firm's book, no generic demand, no rate.
+ */
+export async function evidenceOf(companyId: string, now = new Date()): Promise<AreaEvidence[]> {
+  const [lines, listings] = await Promise.all([
+    prisma.sellContract.findMany({
+      where: { companyId, state: { in: [...STARTED_STATES] }, startDate: { lte: now } },
+      take: 500,
+      select: {
+        id: true, state: true,
+        projectOrder: { select: { podProject: { select: { onSite: true } } } },
+        person: { select: { consultant: { select: { skills: true } } } },
+      },
+    }),
+    prisma.benchListing.findMany({
+      where: { companyId, state: 'GRANTED', revokedAt: null },
+      take: 500,
+      select: { id: true, consultant: { select: { skills: true } } },
+    }),
+  ])
+  return [
+    ...lines
+      .filter((c) => !isHiddenTeamLine(c))
+      .map((c) => ({ kind: (c.state === 'ENDED' ? 'COMPLETED' : 'PLACEMENT') as AreaEvidence['kind'], id: c.id, skills: c.person.consultant?.skills ?? [] })),
+    ...listings.map((l) => ({ kind: 'BENCH' as const, id: l.id, skills: l.consultant.skills })),
+  ]
+}
+
+/**
+ * `specializationsOf(companyId)`: the one reader of a firm's areas, for
+ * the page and for Settings. `areas` is what the page groups under;
+ * `suggested` is what Etyme reads from the evidence, shown to the Owner in
+ * Settings and never on the page until she saves it as her own.
+ */
+export async function specializationsOf(companyId: string): Promise<{
+  areas: SpecializationArea[]; suggested: SpecializationArea[]; named: OwnerArea[]
+}> {
+  const [company, evidence] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { siteSpecializations: true } }),
+    evidenceOf(companyId),
+  ])
+  const named = readOwnerAreas(company?.siteSpecializations ?? null)
+  return { areas: specializationAreas(evidence, named), suggested: evidenceAreas(evidence), named }
 }

@@ -976,6 +976,15 @@ model Company {
   siteIntro            String?
   /// Section names in their register rather than ours.
   siteHeadings         Json?
+  /// The firm's specialization areas as its Owner named them (record 157,
+  /// Amendment 3): `[{ name, skills[] }]`, in her order. Her own words on
+  /// her own record, written only by an Owner's yes through
+  /// `PUT /api/settings/job-board` and ledgered as `site.settings_saved`.
+  /// Null means she has named none, and the public page reads the areas
+  /// from the evidence on the record instead (`specializationAreas`).
+  /// Etyme never writes here on its own: a suggestion is shown in
+  /// Settings and is not an area until she saves it.
+  siteSpecializations  Json?
   /// MODEL or RULES, so a generated page is never mistaken for one
   /// somebody wrote.
   siteWrittenBy        String?
@@ -2731,6 +2740,9 @@ model ConsultantProfile {
   personId               String    @unique
   person                 Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
   headline               String?
+  /// Her own photo, as an https address she gave on her own page
+  /// (record 158). Shown on a firm's page only with showPhotoOnPageAt.
+  photoUrl               String?
   skills                 String[]
   location               String?
   /// The country the person works from, ISO 3166 alpha-2 ("US", "IN").
@@ -2931,6 +2943,14 @@ model BenchListing {
   /// it on, from their own page or the invitation (`lib/match-pool`).
   showInMatches Boolean @default(false)
 
+  /// Her yes to her name on THIS firm's public page (record 158, "Also
+  /// ruled"; record 151). Null is no: the default, and what withdrawing
+  /// writes back. Only she sets it, from her own page
+  /// (`/api/me/show-on-page`); every change is a BENCH_CONSENT_* row.
+  showNameOnPageAt  DateTime?
+  /// Her separate yes to her photo on THIS firm's public page. Null is no.
+  showPhotoOnPageAt DateTime?
+
   /// How long the person chose to stay on this bench, in days: 5 · 7 ·
   /// 15 · 25 · 50 · 60 · 500. Null is "until I cancel", the default.
   /// Decided 2026-09-30 and chosen in the same step as the yes, never as
@@ -2949,6 +2969,8 @@ model BenchListing {
   /// The cohort she finished before her yes made this row (record 120).
   sourceCohortId String?
   sourceCohort   Cohort?   @relation(fields: [sourceCohortId], references: [id])
+  /// "Ask about this consultant" from the firm's public page (record 157).
+  pageAsks       PageAsk[]
 
   // ── The person's own terms, where the firm stated them at listing ───
   //
@@ -3877,6 +3899,20 @@ model Requirement {
   /// the role, re-check, and it still said "still wrong after 2 tries".
   /// The cap was decoration.
   qualityAttempt Int @default(0)
+
+  /// A talent-pool role, posted by skill family (record 157, amendment).
+  ///
+  /// The firm is building a pool for future work, not filling a named
+  /// opening, and its public page says so in those words. A pool role
+  /// never names or hints at a client, whatever `endClientCompanyId` or
+  /// `endClientVisible` say: `lib/public-site/board` reads this first.
+  /// It shows publicly only where `openToNetwork` is true, and that is set
+  /// only by the Owner's yes (`PATCH /api/settings/job-board`), ledgered
+  /// as `requirement.published`. Default false: every job is a real job
+  /// until somebody says it is a pool.
+  poolRole Boolean   @default(false)
+  /// The applications that came in from the firm's public page for this job.
+  pageAsks PageAsk[]
 
   @@index([companyId, status])
   @@index([openToNetwork, status])
@@ -11329,11 +11365,33 @@ model PageAsk {
   /// The notice this record was made from, set only by the backfill of
   /// questions stored before this table existed. A second run finds it.
   sourceNotificationId String?       @unique
-  createdAt            DateTime      @default(now())
+
+  // ── What the visitor asked about, on the public page (record 157) ──
+  //
+  // Null on both is the plain Ask box. A job set is an application to it,
+  // from the job board; a bench listing set is "Ask about this
+  // consultant", from the bench. Never both. SetNull: a job or a listing
+  // that goes keeps the question and its words.
+
+  /// The job applied to. Set only by POST /api/site/:slug/apply, and only
+  /// for a job on the firm's public board at the moment of applying.
+  requirementId  String?
+  requirement    Requirement?  @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  /// The bench card asked about. Set only for a card the page shows.
+  benchListingId String?
+  benchListing   BenchListing? @relation(fields: [benchListingId], references: [id], onDelete: SetNull)
+  /// When the applicant ticked her own yes to the firm keeping her name and
+  /// address for this job. Required on an application, null otherwise.
+  /// Her yes to being put forward anywhere is still the bench letter's.
+  consentAt      DateTime?
+
+  createdAt DateTime @default(now())
 
   @@index([companyId, status, createdAt])
   @@index([assigneePersonId])
   @@index([closedById])
+  @@index([requirementId])
+  @@index([benchListingId])
 }
 
 enum PageAskStatus {

@@ -1,0 +1,354 @@
+/**
+ * The tenant page's job board, bench and feed (record 157). Pure: no
+ * database, so the page, the routes and the tests read the same rules.
+ *
+ * - The job board lists only what the firm marked public on the record
+ *   (`Requirement.openToNetwork`, default off). A pool role says it is a
+ *   pool and never names a client. A client job names the client only
+ *   where that client's own job request is real on the record.
+ * - The bench is the inventory: skills first. A name or a photo only
+ *   where her own yes for this firm allows it (`cardIdentity`, record 158).
+ * - The feed is lines read from the record, each naming the row it came
+ *   from (record 134: the ledger is a reader over the record).
+ */
+
+// ── Job board ───────────────────────────────────────────────────────
+
+export type JobKind = 'POOL' | 'JOB'
+
+export interface BoardJobRow {
+  id: string
+  title: string
+  skills: string[]
+  location: string | null
+  workMode: string | null
+  poolRole: boolean
+  openToNetwork: boolean
+  status: string
+  createdAt: Date
+  /** The Owner's latest yes to show it (a `requirement.published` event). Null where the record holds none. */
+  publishedAt?: Date | null
+  endClientVisible: boolean
+  endClient: { id: string; name: string } | null
+  /** The job request this was mirrored from, one hop up the chain. */
+  mirroredFrom: { companyId: string; status: string } | null
+}
+
+export interface BoardJob {
+  id: string
+  kind: JobKind
+  title: string
+  skills: string[]
+  location: string | null
+  /** "Contract, remote": the kind of work, in the trade's words. */
+  type: string
+  /** Named only by `clientNamedOn`. Never on a pool role. */
+  client: string | null
+  /** The day of the Owner's yes, never the day the job was typed. Null where no yes is on the record. */
+  postedOn: string | null
+}
+
+export const POOL_SAYS = 'We are building a pool for future work. This is not a named opening.'
+
+/** Whether a job is on the public board: the firm's flag, and open. */
+export function onBoard(r: Pick<BoardJobRow, 'openToNetwork' | 'status'>): boolean {
+  return r.openToNetwork === true && r.status === 'OPEN'
+}
+
+/**
+ * The client's name, only where it is real and the firm chose to say it.
+ *
+ * Real means the client's own job request is on the record and open: this
+ * job was mirrored from a request the client itself holds. A name typed
+ * onto a job with nothing behind it is never printed, and a pool role
+ * never names anybody.
+ */
+export function clientNamedOn(r: BoardJobRow): string | null {
+  if (r.poolRole) return null
+  if (!r.endClientVisible || !r.endClient) return null
+  if (!r.mirroredFrom) return null
+  if (r.mirroredFrom.companyId !== r.endClient.id) return null
+  if (r.mirroredFrom.status !== 'OPEN') return null
+  return r.endClient.name
+}
+
+const MODE: Record<string, string> = { REMOTE: 'remote', HYBRID: 'hybrid', ONSITE: 'on site' }
+
+export function typeOf(workMode: string | null): string {
+  const m = workMode ? MODE[workMode] : null
+  return m ? `Contract, ${m}` : 'Contract'
+}
+
+export function boardJobs(rows: BoardJobRow[]): BoardJob[] {
+  return rows
+    .filter(onBoard)
+    .sort((a, b) => (b.publishedAt ?? b.createdAt).getTime() - (a.publishedAt ?? a.createdAt).getTime())
+    .map((r) => ({
+      id: r.id,
+      kind: r.poolRole ? 'POOL' : 'JOB',
+      title: r.title,
+      skills: r.skills,
+      location: r.location,
+      type: typeOf(r.workMode),
+      client: clientNamedOn(r),
+      postedOn: r.publishedAt ? r.publishedAt.toISOString().slice(0, 10) : null,
+    }))
+}
+
+export const BOARD_COPY = {
+  heading: 'Jobs',
+  empty: (firm: string) =>
+    `${firm} has no jobs on this page today. Ask the firm what is coming, or join the bench to hear first.`,
+  apply: 'Apply',
+  consent: (firm: string, job: string) =>
+    `I agree that ${firm} keeps my name and email to consider me for ${job}.`,
+  consentMissing: 'Tick the box to say the firm may keep your name and email for this job.',
+} as const
+
+/**
+ * The one reply to an application, whatever happened behind it: a stranger
+ * typing an address learns nothing about it.
+ */
+export function applyReply(firm: string, letterCanLeave: boolean): string {
+  return letterCanLeave
+    ? `${firm} has your application. A letter asks for your yes before you are put forward anywhere.`
+    : `${firm} has your application and will be in touch.`
+}
+
+// ── Drafting a pool role from a skill family ────────────────────────
+
+/**
+ * What Etyme drafts from a skill family: a title and the skills, and
+ * nothing it cannot stand behind. No client, no rate, no place. The draft
+ * is never public; only the Owner's yes puts it on the page.
+ */
+export function draftPoolRole(family: string, skills: string[] = []): { title: string; skills: string[] } | null {
+  const f = family.trim().replace(/\s+/g, ' ')
+  if (f.length < 2 || f.length > 80) return null
+  const title = /consultant$|engineer$|developer$|analyst$|manager$/i.test(f) ? f : `${f} consultant`
+  const all = [...new Set([f.replace(/ consultant$/i, ''), ...skills.map((s) => s.trim()).filter(Boolean)])]
+  return { title, skills: all.slice(0, 12) }
+}
+
+// ── Bench ───────────────────────────────────────────────────────────
+
+/** The bench count, said with what it counts. */
+export function benchCountSays(n: number): string {
+  return n === 1
+    ? '1 consultant on this bench agreed to be shown here.'
+    : `${n} consultants on this bench agreed to be shown here.`
+}
+
+export const BENCH_EMPTY = (firm: string) =>
+  `Nobody on ${firm}’s bench has chosen to be shown here today. Ask the firm about a skill, or join the bench.`
+
+export const ASK_ABOUT = 'Ask about this consultant'
+
+// ── Feed ────────────────────────────────────────────────────────────
+
+export type FeedKind = 'JOB_POSTED' | 'BENCH_ADDED' | 'PLACEMENT_MADE' | 'COURSE_COMPLETED'
+
+export interface FeedItem {
+  kind: FeedKind
+  says: string
+  on: string
+  /** The record row this line is read from. */
+  source: { type: 'Requirement' | 'BenchListing' | 'SellContract' | 'Enrollment'; id: string }
+}
+
+export function feedSays(kind: FeedKind, what: string | null): string {
+  switch (kind) {
+    case 'JOB_POSTED': return what ? `Job posted: ${what}` : 'Job posted'
+    case 'BENCH_ADDED': return what ? `Joined the bench: ${what}` : 'A consultant joined the bench'
+    case 'PLACEMENT_MADE': return 'A placement started'
+    case 'COURSE_COMPLETED': return what ? `Course completed: ${what}` : 'A course was completed'
+  }
+}
+
+export const JOB_PUBLISHED = 'requirement.published'
+export const JOB_UNPUBLISHED = 'requirement.unpublished'
+
+export interface JobEvent {
+  type: string
+  subjectId: string
+  occurredAt: Date
+}
+
+/** The Owner's latest yes per job: what dates "Job posted". A take-down never re-dates it. */
+export function latestYes(events: JobEvent[]): Map<string, Date> {
+  const out = new Map<string, Date>()
+  for (const e of events) {
+    if (e.type !== JOB_PUBLISHED) continue
+    const had = out.get(e.subjectId)
+    if (!had || had < e.occurredAt) out.set(e.subjectId, e.occurredAt)
+  }
+  return out
+}
+
+/**
+ * "Job posted" lines, one per job, each dated by the Owner's latest yes.
+ * A job taken off the page keeps its line, because it was posted that day,
+ * but no longer carries its title: the page does not keep saying what the
+ * Owner took down. A job with no yes on the record has no line.
+ */
+export function jobPostedLines(events: JobEvent[], onBoardNow: ReadonlyMap<string, string>): FeedItem[] {
+  return [...latestYes(events)].map(([id, at]) => ({
+    kind: 'JOB_POSTED' as const,
+    says: feedSays('JOB_POSTED', onBoardNow.get(id) ?? null),
+    on: at.toISOString().slice(0, 10),
+    source: { type: 'Requirement' as const, id },
+  }))
+}
+
+/** Newest first, at most `limit`, and never an item without its row. */
+export function newestFeed(items: FeedItem[], limit = 20): FeedItem[] {
+  return items
+    .filter((i) => i.source.id && i.on)
+    .sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0))
+    .slice(0, limit)
+}
+
+export const FEED_EMPTY = (firm: string) =>
+  `Nothing has happened on ${firm}’s page yet. Jobs posted, consultants joining and placements show here as they happen.`
+
+/** Words a tenant page never says: a page states what is, never what the build has not reached. */
+export const INTERNAL_STATE_WORDS = [
+  'not live yet', 'coming soon', 'not yet in use', 'not built', 'under construction', 'placeholder',
+  'lorem ipsum', 'todo', 'stub', 'beta', 'work in progress',
+] as const
+
+export function internalStateWords(text: string): string[] {
+  const t = text.toLowerCase()
+  return INTERNAL_STATE_WORDS.filter((w) => new RegExp(`\\b${w.replace(/ /g, '\\s+')}\\b`).test(t))
+}
+
+// ── Specialization areas (record 157, Amendment 3) ──────────────────
+//
+// The board and the bench are organized by the firm's proven strength on
+// its own record, never by generic demand and never by a word Etyme typed.
+// An area is either a skill with evidence behind it on the record (a
+// placement started, a bench person who granted the firm her listing, an
+// engagement completed), named in the record's own spelling, or an area
+// the firm's Owner named on her own record with her yes. Etyme suggests
+// areas from the evidence in Settings; a suggestion is never an area.
+
+export type EvidenceKind = 'PLACEMENT' | 'BENCH' | 'COMPLETED'
+
+/** One row on the record that proves strength: its id and the skills it carries. */
+export interface AreaEvidence {
+  kind: EvidenceKind
+  id: string
+  skills: string[]
+}
+
+/** An area as the Owner named it: her words, her order, the skills it covers. */
+export interface OwnerArea {
+  name: string
+  skills: string[]
+}
+
+export interface SpecializationArea {
+  name: string
+  /** The skills filed under it. A job or a card carrying one of them belongs here. */
+  skills: string[]
+  /** Distinct rows on the record behind it. Zero only where the Owner named it. */
+  evidence: number
+  /** RECORD: read from the evidence. OWNER: the Owner's own naming. */
+  by: 'RECORD' | 'OWNER'
+}
+
+const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * Areas read from the evidence alone: one per skill that at least one row
+ * proves, counted once per row, ranked by that count. The name is the
+ * record's own spelling (the first one met), never a family Etyme made up.
+ */
+export function evidenceAreas(evidence: AreaEvidence[], limit = 6): SpecializationArea[] {
+  const seen = new Map<string, { name: string; rows: Set<string> }>()
+  for (const e of evidence) {
+    for (const raw of e.skills) {
+      const k = key(raw)
+      if (k.length < 2) continue
+      const had = seen.get(k) ?? { name: raw.trim().replace(/\s+/g, ' '), rows: new Set<string>() }
+      had.rows.add(`${e.kind}:${e.id}`)
+      seen.set(k, had)
+    }
+  }
+  return [...seen.values()]
+    .map((a) => ({ name: a.name, skills: [a.name], evidence: a.rows.size, by: 'RECORD' as const }))
+    .sort((a, b) => b.evidence - a.evidence || a.name.localeCompare(b.name))
+    .slice(0, limit)
+}
+
+/** The Owner's stored areas, read defensively: anything malformed is dropped, never guessed at. */
+export function readOwnerAreas(json: unknown): OwnerArea[] {
+  if (!Array.isArray(json)) return []
+  const out: OwnerArea[] = []
+  for (const a of json) {
+    if (!a || typeof a !== 'object') continue
+    const name = typeof (a as any).name === 'string' ? (a as any).name.trim().replace(/\s+/g, ' ') : ''
+    if (name.length < 2 || name.length > 60) continue
+    const skills = Array.isArray((a as any).skills)
+      ? [...new Set(((a as any).skills as unknown[]).filter((s): s is string => typeof s === 'string').map((s) => s.trim()).filter((s) => s.length >= 2))].slice(0, 20)
+      : []
+    if (out.some((o) => key(o.name) === key(name))) continue
+    out.push({ name, skills })
+    if (out.length >= 12) break
+  }
+  return out
+}
+
+/**
+ * The firm's areas, in the order the page draws them. Where the Owner has
+ * named areas, those are the areas, in her order, each with the evidence
+ * the record holds for it (her naming is enough to show it). Where she has
+ * not, the areas are read from the evidence. With neither, there are none:
+ * no area is invented.
+ */
+export function specializationAreas(evidence: AreaEvidence[], owner: OwnerArea[]): SpecializationArea[] {
+  if (owner.length === 0) return evidenceAreas(evidence)
+  return owner.map((o) => {
+    const skills = o.skills.length > 0 ? o.skills : [o.name]
+    const ks = new Set(skills.map(key))
+    const rows = evidence.filter((e) => e.skills.some((s) => ks.has(key(s))))
+    return { name: o.name, skills, evidence: rows.length, by: 'OWNER' as const }
+  })
+}
+
+/**
+ * The area a job or a card is filed under: the first area, in the page's
+ * order, that one of its skills belongs to. A pool role drafted from a
+ * skill family carries the family as its first skill, so it files under
+ * that family's area. Null where it belongs to none.
+ */
+export function areaOf(skills: string[], areas: SpecializationArea[]): string | null {
+  const ks = new Set(skills.map(key))
+  for (const a of areas) if (a.skills.some((s) => ks.has(key(s)))) return a.name
+  return null
+}
+
+export interface AreaGroup<T> {
+  /** Null is the group of what no area holds, drawn last. */
+  area: string | null
+  items: T[]
+}
+
+/**
+ * Items grouped under the areas, in the areas' order. An area with nothing
+ * in it is not drawn. Nothing is dropped: what no area holds is its own
+ * group, last. With no areas, one group holds everything.
+ */
+export function groupByArea<T>(items: T[], areas: SpecializationArea[], skillsOf: (t: T) => string[]): AreaGroup<T>[] {
+  const by = new Map<string | null, T[]>()
+  for (const it of items) {
+    const a = areaOf(skillsOf(it), areas)
+    by.set(a, [...(by.get(a) ?? []), it])
+  }
+  const out: AreaGroup<T>[] = []
+  for (const a of areas) if (by.get(a.name)?.length) out.push({ area: a.name, items: by.get(a.name)! })
+  if (by.get(null)?.length) out.push({ area: null, items: by.get(null)! })
+  return out
+}
+
+export const AREA_OTHER = { board: 'Other jobs', bench: 'Other consultants' } as const

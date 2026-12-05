@@ -18,11 +18,12 @@ vi.mock('@/lib/db', () => ({
     pluginSwitch: { count: async () => 0 },
     course: { findMany: async () => { h.courseReads++; return h.courses } },
     requirement: { findMany: async () => [] },
+    event: { findMany: async () => [] },
     submission: { findMany: async () => [] },
     invoice: { findMany: async () => [] },
     benchListing: { findMany: async () => [] },
     context: { findMany: async () => [] },
-    enrollment: { groupBy: async () => { if (h.proofFails) throw new Error('table missing'); return [] } },
+    enrollment: { findMany: async () => [], groupBy: async () => { if (h.proofFails) throw new Error('table missing'); return [] } },
     learnBadge: { count: async () => 0 },
   },
 }))

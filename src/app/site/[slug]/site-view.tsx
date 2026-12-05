@@ -6,6 +6,8 @@ import { formatDayLong } from '@/lib/format-date'
 import { FIRM_ASK_COPY, freeSays, telHref } from '@/lib/public-site/firm-page'
 import { orderFor, layoutOf, styleOf, type SectionKey, type SiteLook } from '@/lib/public-site/site-look'
 import { JoinBench } from './join-bench'
+import { ApplyForm, AskAboutForm } from './board-forms'
+import { BOARD_COPY, POOL_SAYS, BENCH_EMPTY, FEED_EMPTY, benchCountSays, groupByArea, AREA_OTHER, type AreaGroup } from '@/lib/public-site/board'
 import { mailLeaves } from '@/lib/notify/mail-leaves'
 import { Ask } from '../ask'
 import type { FeaturedCourse } from '@/lib/public-site/door-proof'
@@ -165,39 +167,111 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
       )
     }
   } else {
-    // Leads with who is coming free. It is the most valuable thing a
-    // staffing firm knows and the thing it currently tells nobody.
-    if (site.comingFree.length > 0) {
-      out.comingFree = (
+    // Record 157: the job board, only what the firm marked public. A pool
+    // role says it is a pool and names nobody; a client is named only where
+    // its own job request is real on the record (`clientNamedOn`).
+    if (site.joinBench) {
+      out.board = (
         <>
-          <H2 look={look}>{site.headings.comingFree ?? 'Coming free'}</H2>
-          <p className="text-[15px] text-etyme-muted mt-1.5 max-w-xl leading-relaxed">{site.comingFreeSummary}</p>
-          <div className="mt-5 space-y-2">
-            {site.comingFree.slice(0, 8).map((c, i) => (
-              <div
-                key={i}
-                className="bg-etyme-surface border border-etyme-rule rounded-lg p-4 flex items-baseline justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  {/* No name. Agreeing to be listed to buyers on the
-                      platform is not agreeing to be named on the open
-                      internet. */}
-                  <p className="text-[15px] text-etyme-ink">{c.headline ?? 'Consultant'}</p>
+          <H2 look={look}>{site.headings.board ?? BOARD_COPY.heading}</H2>
+          {site.board.length === 0 ? (
+            <p className="text-[15px] text-etyme-muted mt-3 max-w-xl leading-relaxed">{BOARD_COPY.empty(site.name)}</p>
+          ) : (
+            <AreaGroups groups={groupByArea(site.board, site.areas, (j) => j.skills)} other={AREA_OTHER.board} kind="board" render={(j) => (
+                <div key={j.id} data-job={j.id} data-job-kind={j.kind} className="bg-etyme-surface border border-etyme-rule rounded-lg p-4">
+                  <p className="text-[16px] text-etyme-ink">{j.title}</p>
                   <p className="text-[13px] text-etyme-muted mt-0.5">
-                    {[c.location, c.provenAt].filter(Boolean).join(' · ')}
+                    {[j.type, j.location, j.client ? `for ${j.client}` : null].filter(Boolean).join(' · ')}
                   </p>
-                  {c.skills.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2.5">
-                      {c.skills.slice(0, 6).map((s) => (
-                        <Chip key={s} look={look}>{s}</Chip>
+                  {j.kind === 'POOL' && <p className="text-[13px] text-etyme-ink mt-1.5">{POOL_SAYS}</p>}
+                  {j.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-3">
+                      {j.skills.slice(0, 8).map((sk) => (
+                        <Chip key={sk} look={look}>{sk}</Chip>
                       ))}
                     </div>
                   )}
+                  <ApplyForm slug={site.slug} firm={site.name} job={{ id: j.id, title: j.title }} />
                 </div>
-                <span className="text-[13px] text-etyme-ink tabular-nums shrink-0">{freeSays(c)}</span>
-              </div>
-            ))}
-          </div>
+              )} />
+          )}
+        </>
+      )
+    }
+
+    // The bench as the catalog (record 157): skills first. A name or a
+    // photo only as `benchCardIdentity` filled it: her own yes for this
+    // firm (record 158). The count is the cards drawn, from the one reader.
+    if (site.joinBench || site.comingFree.length > 0) {
+      out.comingFree = (
+        <>
+          <H2 look={look}>{site.headings.comingFree ?? 'Coming free'}</H2>
+          <p className="text-[15px] text-etyme-muted mt-1.5 max-w-xl leading-relaxed" data-bench-count={site.comingFree.length}>
+            {site.comingFree.length === 0
+              ? BENCH_EMPTY(site.name)
+              : `${benchCountSays(site.comingFree.length)} ${site.comingFreeSummary ?? ''}`.trim()}
+          </p>
+          {site.comingFree.length > 0 && (
+            <AreaGroups groups={groupByArea(site.comingFree, site.areas, (c) => c.skills)} other={AREA_OTHER.bench} kind="bench" render={(c, i) => (
+                <div
+                  key={c.listingId ?? i}
+                  data-bench-card={c.listingId ?? ''}
+                  className="bg-etyme-surface border border-etyme-rule rounded-lg p-4"
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <div className="min-w-0 flex items-start gap-3">
+                      <BenchPhoto card={c} />
+                      <div className="min-w-0">
+                      {c.name && <p className="text-[15px] text-etyme-ink font-medium" data-bench-name>{c.name}</p>}
+                      <p className="text-[15px] text-etyme-ink">{c.headline ?? 'Consultant'}</p>
+                      <p className="text-[13px] text-etyme-muted mt-0.5">
+                        {[c.location, c.provenAt].filter(Boolean).join(' · ')}
+                      </p>
+                      </div>
+                    </div>
+                    <span className="text-[13px] text-etyme-ink tabular-nums shrink-0">{freeSays(c)}</span>
+                  </div>
+                  {c.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2.5">
+                      {c.skills.slice(0, 6).map((sk) => (
+                        <Chip key={sk} look={look}>{sk}</Chip>
+                      ))}
+                    </div>
+                  )}
+                  {site.askBox && c.listingId && (
+                    <AskAboutForm slug={site.slug} listingId={c.listingId} headline={c.headline ?? 'consultant'} />
+                  )}
+                </div>
+              )} />
+          )}
+        </>
+      )
+    }
+
+    // The feed (record 157): lines read from the record, newest first, each
+    // carrying the row it came from.
+    if (site.joinBench) {
+      out.feed = (
+        <>
+          <H2 look={look}>{site.headings.feed ?? 'Latest'}</H2>
+          {site.feed.length === 0 ? (
+            <p className="text-[15px] text-etyme-muted mt-3 max-w-xl leading-relaxed">{FEED_EMPTY(site.name)}</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-etyme-rule">
+              {site.feed.map((f) => (
+                <li
+                  key={`${f.source.type}:${f.source.id}`}
+                  data-feed-kind={f.kind}
+                  data-source-type={f.source.type}
+                  data-source-id={f.source.id}
+                  className="flex items-baseline justify-between gap-4 py-2.5"
+                >
+                  <span className="text-[15px] text-etyme-ink">{f.says}</span>
+                  <span className="text-[13px] text-etyme-muted tabular-nums shrink-0">{formatDayLong(f.on)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )
     }
@@ -311,6 +385,29 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
   if (site.contact) out.contact = <Contact site={site} contact={site.contact} />
   if (site.credentials.length > 0) out.credentials = <Credentials site={site} />
   return out
+}
+
+/**
+ * The board or the bench grouped under the firm's specialization areas
+ * (record 157, Amendment 3). An area with nothing in it is not drawn.
+ * Where the firm has no areas, one plain list, with no heading.
+ */
+function AreaGroups<T>({ groups, other, kind, render }: {
+  groups: AreaGroup<T>[]; other: string; kind: 'board' | 'bench'; render: (t: T, i: number) => ReactNode
+}) {
+  const titled = groups.some((g) => Boolean(g.area))
+  return (
+    <div className="mt-5 space-y-6">
+      {groups.map((g) => (
+        <div key={g.area ?? ''} data-area={g.area ?? ''} data-area-of={kind}>
+          {titled && (
+            <h3 className="text-[13px] uppercase tracking-wide text-etyme-muted mb-2">{g.area ?? other}</h3>
+          )}
+          <div className={kind === 'board' ? 'space-y-3' : 'space-y-2'}>{g.items.map((t, i) => render(t, i))}</div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function SiteView({ site }: { site: PublicSite }) {
@@ -464,6 +561,26 @@ function Featured({ site, courses }: { site: PublicSite; courses: FeaturedCourse
         ))}
       </ul>
     </>
+  )
+}
+
+/**
+ * Her photo, only as `benchCardIdentity` filled it: an https address she
+ * gave, shown because she said yes for this firm. Nothing otherwise.
+ */
+export function BenchPhoto({ card }: { card: { name?: string | null; photoUrl?: string | null } }) {
+  if (!card.photoUrl || !card.photoUrl.startsWith('https://')) return null
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={card.photoUrl}
+      alt={card.name ?? 'Consultant photo'}
+      width={48}
+      height={48}
+      loading="lazy"
+      data-bench-photo
+      className="w-12 h-12 rounded-full object-cover shrink-0"
+    />
   )
 }
 
