@@ -1,4 +1,7 @@
+import { listedPods } from './public-site/three-doors-db'
+import type { PodCard } from './public-site/three-doors'
 import { coursesShown } from '@/lib/training/courses-shown'
+import { SITE_BRANDING_SELECT } from '@/lib/site-settings'
 import { learnOpen } from '@/lib/training/learn-gate'
 import { readDoorLearn } from '@/lib/public-site/door-proof-read'
 import type { DoorLearn } from '@/lib/public-site/door-proof'
@@ -130,6 +133,8 @@ export interface PublicSite {
   board: BoardJob[]
   /** Record 157: newest first, each line naming the record row it is read from. A staffing firm's page only. */
   feed: FeedItem[]
+  /** Decision 170: the teams the firm listed publicly (Project teams plugin on). Name, skills, open seats; never a member or a rate. */
+  pods?: PodCard[]
   /** Record 157, Amendment 3: the firm's specialization areas, in the order the board and the bench group under. Empty where the record proves none and the Owner named none. */
   areas: SpecializationArea[]
 }
@@ -314,8 +319,7 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
       phone: true, accountsEmail: true,
       // The Owner's choice, same column `showsPeople` reads (decisions/92).
       showPeopleOnPage: true,
-      siteTemplate: true, siteLogoRef: true, sitePrimaryColor: true, siteSecondaryColor: true,
-      siteFontPairing: true, sitePages: true, siteBrandingApprovedAt: true, siteBrandingApprovedHash: true,
+      siteTemplate: true, ...SITE_BRANDING_SELECT, sitePages: true, siteBrandingApprovedAt: true, siteBrandingApprovedHash: true,
       peopleInCharge: { select: { duty: true, name: true, personId: true } },
       locations: {
         where: { isRemote: false },
@@ -729,6 +733,8 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
     ? `${freeSummary(comingFree)}${mayExtend > 0 ? ` ${mayExtend} may extend instead.` : ''}`
     : null
 
+  const pods = await listedPods(company.id, company.pluginsOn)
+
   return {
     ...base,
     ...voiceFor(company, {
@@ -748,6 +754,7 @@ export async function publicSite(slug: string): Promise<PublicSite | null> {
     comingFreeSummary,
     board,
     feed,
+    pods,
     areas: specializationAreas(areaEvidence, readOwnerAreas(company.siteSpecializations)),
   }
 }

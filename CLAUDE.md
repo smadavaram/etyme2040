@@ -547,6 +547,15 @@ Full text → 40, 11, 56, 68, 72.
 - **A tenant's home page is one of six layouts** (Sharath, 2026-12-05 →
   164): pages (default), profile feed, ranked list, timeline, marketplace,
   job board; one record, its own branding, never a clone; Pax accepts each.
+  Etyme's brand is not required on them: any branding and color the tenant wants.
+  Any Google font; an Owner asks Etyme to change the site, sees Now beside
+  Proposed, and only her yes saves it; the record never changes (→ 167).
+- **Three doors, one record** (Pax, 2026-12-06 → 170): agency `/site`, vendor
+  portal `/portal` (compliance check first; own team reads its book), resume `/c`
+  (each section her yes, private by default); a firm that sells and buys holds both.
+- **LearnAI is a free, complete course** (Sharath, 2026-12-06 → 168): any tenant
+  assigns it; learners sign in; text-first workbooks made from the videos he
+  shares; projects scored with a pass mark, agents draft the grade, a person confirms.
 - **Plugin sites live on subdomains** (→ 137); the door stays
   etyme.com/learnai and carries the session.
 - **Basic outreach is core, advanced outreach is a plugin** (→ 135):

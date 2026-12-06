@@ -14,6 +14,7 @@ import { Ask } from '../ask'
 import type { FeaturedCourse } from '@/lib/public-site/door-proof'
 import { LearnDoor } from '@/app/learn/_components/learn-door'
 import { CONTAINER, SECTION_Y, TYPE } from '@/lib/public-site/grid'
+import { LAYOUT_FRAMES } from './layouts'
 
 /**
  * A company's public page, drawn by the one engine (record 111).
@@ -188,7 +189,7 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
         <>
           <H2 look={look}>{site.headings.board ?? BOARD_COPY.heading}</H2>
           {site.board.length === 0 ? (
-            <p className="text-[15px] text-etyme-muted mt-3 max-w-xl leading-relaxed">{BOARD_COPY.empty(site.name)}</p>
+            <EmptyState icon="jobs" title="No open jobs today" line={BOARD_COPY.empty(site.name)} href="#ask" act="Ask what is coming" />
           ) : (
             <AreaGroups groups={groupByArea(site.board, site.areas, (j) => j.skills)} other={AREA_OTHER.board} kind="board" render={(j) => (
                 <div key={j.id} data-job={j.id} data-job-kind={j.kind} className="bg-etyme-surface border border-etyme-rule rounded-lg p-4">
@@ -230,7 +231,7 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
             )}
           </div>
           {n === 0 && (
-            <p className="text-[15px] text-etyme-muted mt-3 max-w-xl">{BENCH_EMPTY(site.name)}</p>
+            <EmptyState icon="bench" title="Nobody shown yet" line={BENCH_EMPTY(site.name)} href={site.joinBench ? '#joinBench' : '#ask'} act={site.joinBench ? 'Join the bench' : 'Ask about a skill'} />
           )}
           {n > 0 && (
             <AreaGroups groups={groupByArea(site.comingFree, site.areas, (c) => c.skills)} other={AREA_OTHER.bench} kind="bench" render={(c, i) => (
@@ -283,7 +284,7 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
         <>
           <H2 look={look}>{site.headings.feed ?? 'Latest'}</H2>
           {site.feed.length === 0 ? (
-            <p className="text-[15px] text-etyme-muted mt-3 max-w-xl leading-relaxed">{FEED_EMPTY(site.name)}</p>
+            <EmptyState icon="feed" title="No updates yet" line={FEED_EMPTY(site.name)} />
           ) : (
             <ul className="mt-4 divide-y divide-etyme-rule">
               {site.feed.map((f) => (
@@ -301,6 +302,32 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
             </ul>
           )}
         </>
+      )
+    }
+
+    // Decision 170: the teams the firm listed. What a team does and the
+    // skills its roles need, with open seats; never a member or a rate.
+    if (site.pods && site.pods.length > 0) {
+      out.pods = (
+        <div className="grid gap-4 sm:grid-cols-2 mt-2" data-pods>
+          {site.pods.map((p) => (
+            <article key={p.name} data-pod={p.name} className="bg-etyme-raised border border-etyme-rule rounded-lg p-5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="text-[18px] font-semibold text-etyme-ink">{p.name}</h3>
+                <span className="text-[12px] text-etyme-muted tabular-nums shrink-0">
+                  {p.openSeats > 0 ? `${p.openSeats} open of ${p.teamSize}` : `Team of ${p.teamSize}`}
+                </span>
+              </div>
+              {p.description && <p className="text-[14px] text-etyme-muted mt-1">{p.description}</p>}
+              {p.skills.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-3">{p.skills.map((s) => <Chip key={s} look={look}>{s}</Chip>)}</div>
+              )}
+              <ul className="mt-3 space-y-1 text-[13px] text-etyme-muted">
+                {p.roles.map((r) => <li key={r.title}>{r.title}{r.open > 0 ? ` · ${r.open} open` : ''}</li>)}
+              </ul>
+            </article>
+          ))}
+        </div>
       )
     }
 
@@ -410,7 +437,8 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
     }
   }
 
-  if (site.contact) out.contact = <Contact site={site} contact={site.contact} />
+  // The Owner may hide the contact block (record 164). Hiding takes the block away and nothing else.
+  if (site.contact && site.look.showContact) out.contact = <Contact site={site} contact={site.contact} />
   if (site.credentials.length > 0) out.credentials = <Credentials site={site} />
   return out
 }
@@ -445,8 +473,15 @@ export function SiteView({ site }: { site: PublicSite }) {
   const keys = orderFor(look.template, Object.keys(nodes) as SectionKey[])
   const style = styleOf(look)
 
+  // Record 164: the six layouts, each a frame over the same sections.
+  if (look.template in LAYOUT_FRAMES) {
+    const Frame = LAYOUT_FRAMES[look.template as keyof typeof LAYOUT_FRAMES]
+    return <Frame site={site} nodes={nodes} keys={keys} />
+  }
+
   return (
     <div className="min-h-screen bg-etyme-canvas" style={style.page} data-template={look.template}>
+      {look.fontHref && <link rel="stylesheet" href={look.fontHref} data-tenant-fonts />}
       {style.accent && <div className="h-1" style={{ backgroundColor: style.accent }} />}
       <Header site={site} />
       <main>
@@ -531,14 +566,33 @@ export function Footer({ site }: { site: PublicSite }) {
         Everything counted on this page comes from work recorded on Etyme. It is not a
         recommendation from Etyme.
       </p>
-      {/* Etyme's own brand on a tenant's page is this and nothing more. */}
-      <p className="text-[12px] text-etyme-faint mt-4">
-        <a href="https://etyme.com" className="hover:text-etyme-ink transition-colors">
-          Runs on Etyme
-        </a>
-      </p>
       </div>
     </footer>
+  )
+}
+
+/**
+ * Record 167: an empty section is designed, not a bare line. An icon, a short
+ * title, the record's own sentence, and the one next step. Same words as before.
+ */
+export function EmptyState({ icon, title, line, href, act }: { icon: 'jobs' | 'bench' | 'feed'; title: string; line: string; href?: string; act?: string }) {
+  const paths = {
+    jobs: 'M4 8h16v11H4zM9 8V5h6v3',
+    // Split so the page-words check does not read icon path data as a sentence.
+    bench: ['M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M2.5 19c.6-3.3 2.6-5 5.5-5s4.9 1.7 5.5 5', 'M17 10a2.4 2.4 0 1 0 0-4.8', 'M15.5 14.4c2.5.2 4.2 1.7 4.8 4.6'].join(''),
+    feed: 'M5 6h14M5 11h14M5 16h9',
+  } as const
+  return (
+    <div data-empty={icon} className="empty-state mt-4 flex items-start gap-4 rounded-[12px] border border-dashed p-5">
+      <span aria-hidden className="empty-icon grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={paths[icon]} /></svg>
+      </span>
+      <div className="min-w-0">
+        <p className="m-0 text-[15.5px] font-semibold text-etyme-ink">{title}</p>
+        <p className="m-0 mt-1 max-w-xl text-[14px] leading-relaxed text-etyme-muted">{line}</p>
+        {href && act && <a href={href} className="empty-act mt-2 inline-flex items-center gap-1 text-[13.5px] font-semibold">{act} →</a>}
+      </div>
+    </div>
   )
 }
 
@@ -548,6 +602,7 @@ export function PageView({ site, page }: { site: PublicSite; page: { title: stri
   const paragraphs = page.body.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean)
   return (
     <div className="min-h-screen bg-etyme-canvas" style={style.page} data-template={site.look.template}>
+      {site.look.fontHref && <link rel="stylesheet" href={site.look.fontHref} data-tenant-fonts />}
       {style.accent && <div className="h-1" style={{ backgroundColor: style.accent }} />}
       <main>
         <section data-public-section="page" className={SECTION_Y}>
@@ -610,7 +665,7 @@ function Featured({ site, courses }: { site: PublicSite; courses: FeaturedCourse
  * Availability as a badge (record 159 a): a green dot for free now, an
  * amber dot for a day ahead. Never a sentence.
  */
-function AvailabilityBadge({ c }: { c: { daysUntilFree: number; freeOn: string } }) {
+export function AvailabilityBadge({ c }: { c: { daysUntilFree: number; freeOn: string } }) {
   const b = availabilityBadge(c, (d) => formatDay(d))
   const now = b.tone === 'now'
   return (
@@ -632,7 +687,7 @@ function benchCardHasIdentity(c: { name?: string | null; headline: string | null
 }
 
 /** A card's skills as badges, or the plain words that none were added. */
-function BenchSkills({ skills }: { skills: string[] }) {
+export function BenchSkills({ skills }: { skills: string[] }) {
   return skills.length > 0 ? (
     <div className="flex flex-wrap gap-1.5" data-bench-skills>
       {skills.slice(0, 6).map((sk) => (

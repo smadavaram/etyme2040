@@ -368,7 +368,7 @@ export const DOMAINS: Domain[] = [
       'prototypes/',
       // Photographs of public pages at phone width, taken before a page is called built.
       'docs/screens/',
-      'app/page', 'app/site', 'app/c', 'app/api/c',
+      'app/page', 'app/site', 'app/c', 'app/api/c', 'app/portal', 'app/api/portal',
       // The census as a door: what you get, what you send, the template
       // to download, the agreement to read, the form, and the
       // confirmation. The words on it are the market's by the same rule
@@ -681,7 +681,7 @@ export const DOMAINS: Domain[] = [
       // and the one refusal every plugin's routes say. Every plugin reads it.
       'lib/plugins', 'lib/plugin-gate', 'lib/plugin-registry', 'lib/plugin-host', 'lib/plugin-usage', 'lib/plugin-site', 'lib/plugin-site-says',
       // A tenant's template, branding and pages, and the Owner's yes tied to them (records 111, 79).
-      'lib/site-settings', 'app/api/settings/site-branding',
+      'lib/site-settings', 'lib/site-settings-ai', 'app/api/settings/site-branding',
       // A candidate's own yes to updates (record 117): the reader and the door she answers at.
       'lib/updates-consent', 'app/api/updates-consent',
       // Public-sector proposals (record 124, plugin 5): the states a proposal may

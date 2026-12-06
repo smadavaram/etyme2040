@@ -54,3 +54,39 @@ Settled scope, Sharath, 2026-12-05, relayed by Pax, Architect.
 
 - **Uploading a file.** The logo, cover and favicon take an https address or a stored file id, as the logo rule already did. An upload button is not built.
 - **Pax's acceptance.** No layout is offered to a tenant before Pax accepts its screenshot pair.
+
+## Design (Sharath, 2026-12-06)
+
+"Even those subdomain templates should look our template page." All six layouts are drawn in the approved sales page's design (record 162): its type scale, hero, record card, in-page bar, cards, close band and footer (`src/app/site/[slug]/layouts.css`). The tenant's colors, fonts, logo and name stand in for Etyme's; without an approved look the page is neutral ink, never Etyme's violet.
+
+## Amendment — Sharath, 2026-12-06
+
+> "By the way subdomain templates have no requirement for Etyme brand works
+> - they can have any branding and color they want"
+
+| Rule | Now |
+|---|---|
+| Etyme's brand on a tenant site | Not required. The tenant's branding only. |
+| Colors | Any color the tenant chooses. Contrast still warns, never changes it. |
+| The design from the prototype | Layout and craft only (spacing, type scale, sections), never Etyme's colors or logo. |
+
+## Agency-first skins (Pax, 2026-12-06, launch direction item 2)
+
+The first skins were rejected. The six structures stay; the look is now the firm's alone.
+
+| Layout | Design idea |
+|---|---|
+| Pages | Full-bleed hero on the firm's cover (or a treatment generated from its colors), a huge headline, a glass proof band, sections in alternating rhythm |
+| Profile feed | Wide rounded cover, a large mark over it, stat chips, pill tabs, posts with a colored band per kind |
+| Ranked list | Banner strip, a dense numbered list (the newest rank filled in the accent), a sticky "At a glance" column |
+| Timeline | A deep ground mixed from the firm's color, one narrow column, @handle, short posts |
+| Marketplace | Centered launch-page hero, "Join global forces" at display size, product-style tiles with a color bar |
+| Job board | Careers hero with the open-job count (or "Careers at …" when none is open), area chips, the jobs first, a sticky "Why …" column |
+
+| Rule | How it holds |
+|---|---|
+| Etyme invisible | No Etyme palette value, cream, serif default, violet or house font in the skin stylesheet or an unbranded page (test) |
+| Only tenant tokens | Colors, fonts, logo, cover, name and tagline come from Settings, only under the Owner's yes; unbranded is neutral graphite |
+| Proof band | Open jobs, bench, placements, courses: counts read from the record; a zero is left off (test) |
+| AI edits | Run only on the firm's own AI model key (BYOK, Enterprise). No credits balance exists and buying is not built, so it is the key alone. Each call is an AgentRun under the firm, on its usage page as "Site change from a request". No key: the box says "AI edits are off" and the hand form still saves (unit test + browser Save test) |
+| Plumbing | Unchanged: jobs (public flag), bench (consent), feed (ledger), Ask, join, training door |
