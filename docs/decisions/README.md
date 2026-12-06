@@ -182,3 +182,4 @@ built, every release check, every walk and every deploy.
 | 164 | Subdomain layouts: six layouts over the one record, the tenant's own branding — 2026-12-06 | 458 | [164-subdomain-layouts-2026-12-06.md](164-subdomain-layouts-2026-12-06.md) |
 | 165 | The problem statement and the mission — 2026-12-06 | 428 | [165-the-problem-statement-2026-12-06.md](165-the-problem-statement-2026-12-06.md) |
 | 166 | Internal pages: less text, drawn first, real data — 2026-12-06 | 274 | [166-internal-pages-less-text-drawn-first-real-data-2026-12-06.md](166-internal-pages-less-text-drawn-first-real-data-2026-12-06.md) |
+| 168 | LearnAI as a complete course: Sharath's answers — 2026-12-06 | 796 | [168-learnai-complete-course-answers-2026-12-06.md](168-learnai-complete-course-answers-2026-12-06.md) |

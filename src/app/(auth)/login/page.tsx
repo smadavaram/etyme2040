@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { afterSignInHref } from '@/lib/learn-return'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn, getSession } from 'next-auth/react'
@@ -57,6 +58,7 @@ export default function LoginPage() {
   const [signedIn, setSignedIn] = useState<string | null | undefined>(undefined)
   // A Microsoft, Google or LinkedIn sign-in that came back refused says why.
   const [sentBack, setSentBack] = useState<string | null>(null)
+  const [next, setNext] = useState<string | null>(null)
   const [retry, setRetry] = useState<Retry | null>(null)
   const [another, setAnother] = useState(false)
   const [devEmail, setDevEmail] = useState<string | null>(null)
@@ -87,6 +89,8 @@ export default function LoginPage() {
     if (didNotFinish(code) && kept) setRetry(kept)
     setSentBack(signInRefusal(code))
     setAnother(params.get('another') === '1')
+    // A LearnAI lesson she was sent here from (decision 168): back there after sign-in.
+    setNext(params.get('next'))
     // The address a link carried fills the box, and nothing else happens.
     const typed = (didNotFinish(code) && kept?.email) || emailFromLink(params.get('email'))
     if (typed) setEmail(typed)
@@ -158,7 +162,7 @@ export default function LoginPage() {
     setBusy(false)
     if (res?.ok && !res.error) {
       rememberDoor('password')
-      router.push('/setup')
+      router.push(afterSignInHref(next) as any)
       return
     }
     const said = res?.error ?? 'That email and password do not match.'
@@ -200,7 +204,7 @@ export default function LoginPage() {
     /* Already signed in: one filled button, and /setup decides the seat. */
     screen = (
       <div data-signed-in className="space-y-3">
-        <a href="/setup" aria-label={`${CONTINUE} as ${signedIn}`} className={`${doorButton} block text-center`}>
+        <a href={afterSignInHref(next)} aria-label={`${CONTINUE} as ${signedIn}`} className={`${doorButton} block text-center`}>
           <span className="block">{CONTINUE}</span>
           <span className="block text-xs font-normal text-white/80 [overflow-wrap:anywhere]">{signedIn}</span>
         </a>
@@ -254,7 +258,7 @@ export default function LoginPage() {
         ) : (
           <div className="space-y-3">
             {buttonsOnly.map((d, i) => (
-              <AccountDoorButton key={d} door={d} callbackUrl="/setup" email={email.trim()} autoFocus={i === 0} />
+              <AccountDoorButton key={d} door={d} callbackUrl={afterSignInHref(next)} email={email.trim()} autoFocus={i === 0} />
             ))}
           </div>
         )}
@@ -275,7 +279,7 @@ export default function LoginPage() {
             </Link>
           </div>
         )}
-        <AccountButtons available={available} callbackUrl="/setup" email={email.trim()} retry={retried} />
+        <AccountButtons available={available} callbackUrl={afterSignInHref(next)} email={email.trim()} retry={retried} />
         {/* While the list of providers is not known, nothing above the email is drawn, and no divider either. */}
         <AccountDividerWhen available={available} />
         <form className="space-y-3" onSubmit={askDoors} noValidate>

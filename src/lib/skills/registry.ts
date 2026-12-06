@@ -130,6 +130,8 @@ export const SKILLS: readonly Skill[] = [
     answerKey: { checker: 'document.read', says: 'every value has its quote on the page; no Lane C pattern in the sent or returned text' } }),
   model({ key: 'site.voice', name: 'Storefront wording', unit: 'draft', inputs: ['facts'], output: 'a storefront draft', mayEscalate: false, usedBy: ['storefront'],
     answerKey: { checker: 'site.voice', says: 'every number, proper noun and email appears in the facts handed over; no currency figure; no Person.name' } }),
+  model({ key: 'learn.grade', name: 'LearnAI project draft grade', unit: 'project', inputs: ['rubric', 'answers'], output: 'a draft score and feedback for a person to confirm', mayEscalate: false, usedBy: ['LearnAI grading queue'],
+    answerKey: { checker: 'learn.grade', says: 'the draft is a score from 0 to 100 and plain feedback; it is never final: only a person confirms a grade, and the course waits for that' } }),
   model({ key: 'bio.write', name: 'Consultant bio', unit: 'bio', inputs: ['personId'], output: 'a bio from her own record', mayEscalate: false, usedBy: ['consultant-portfolio'],
     answerKey: { checker: 'bio.write', says: 'every number and proper noun appears on her own record; no currency; no company outside her own placements' } }),
   model({ key: 'ask.answer', name: 'Ask Etyme answer', unit: 'answer', inputs: ['question', 'data'], output: 'an answer from the data beside it', usedBy: ['twin read'],
