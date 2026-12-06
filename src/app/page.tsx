@@ -111,7 +111,7 @@ export default function LandingPage() {
                     <h3 className="text-[21px] font-semibold" style={GELASIO}>{c.h}</h3>
                   </div>
                   <p className="flex-1 text-[16px] text-etyme-ink/85">{c.p}</p>
-                  <div><RoleLink label={ROLES.link} ask={c.ask} /></div>
+                  <div><RoleLink label={ROLES.link} ask={c.ask} href={c.href} /></div>
                 </article>
               ))}
             </div>
@@ -148,7 +148,7 @@ export default function LandingPage() {
 
         {/* Guarantees, on the kit's ink */}
         <section className="pb-2">
-          <div className={WRAP}>
+          <div id="proof" className={`${WRAP} scroll-mt-20`}>
             <div className="rounded-[20px] bg-etyme-ink px-[22px] py-8 text-etyme-canvas sm:rounded-[28px] sm:px-10 sm:py-12">
               <p className={`${KICKER} !text-etyme-canvas/75`}>{GUARANTEE.kicker}</p>
               <h2 className="max-w-[640px] text-[30px] font-semibold leading-[1.12] sm:text-[44px]" style={GELASIO}>{GUARANTEE.heading}</h2>
@@ -167,7 +167,7 @@ export default function LandingPage() {
         </section>
 
         {/* What is in it */}
-        <div className={`${WRAP} pt-11`}>
+        <div id="features" className={`${WRAP} scroll-mt-20 pt-11`}>
           <p className={`${CARD} px-[26px] py-6 text-[17px] leading-[1.7] text-etyme-ink/85`}>
             <strong className="font-semibold text-etyme-ink">{FEATURES.slice(0, 6)}</strong>{FEATURES.slice(6)}
           </p>
