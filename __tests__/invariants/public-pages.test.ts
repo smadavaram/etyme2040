@@ -187,7 +187,8 @@ describe('No public page says what we agreed never to say', () => {
       expect(priceClaims(all(c)), `${p.route} quotes a price`).toEqual([])
     }
     expect(priceClaims(frameCopy().join(' '))).toEqual([])
-    expect(all(copyOfCompanyPage(ABOUT))).toContain('Free while we test with our first companies.')
+    expect(all(copyOfCompanyPage(ABOUT))).toContain('Enterprise is free for 60 days.')
+    expect(all(copyOfCompanyPage(ABOUT))).not.toContain('No number until we have one')
   })
 
   it('no sentence on any new page reads as aimed at a supplier', () => {
@@ -281,10 +282,15 @@ describe('Every product page and party door is the home page’s shape, opened a
 
   it('every party door reads the category line, its tabs where it has them, the headline, the live frame, three lines, the sign-up band and the security line, in that order, and nothing else', () => {
     const body = VIEW.slice(VIEW.indexOf('export function SubPageView'))
-    const order = ['<SiteHeader />', 'id="top"', '<CategoryLine', '{tabs && (', '<h1', '<LiveDemo', 'id="lines"', '<SignUpBand', '<SecurityLine', '<SkeletonFooter']
+    // On the one grid (Item 0, 2026-12-03) the headline is the title section's level-1 heading,
+    // and the security line closes the sign-up band inside it.
+    const order = ['<SiteHeader />', 'id="top"', '<CategoryLine', '{tabs && (', 'heading={question}', '<LiveDemo', 'id="lines"', '<SignUpBand', '<SkeletonFooter']
       .map((t) => body.indexOf(t))
     expect(order.every((i) => i > 0), JSON.stringify(order)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(body).toContain('level={1}')
+    const band = SKELETON.slice(SKELETON.indexOf('export function SignUpBand'), SKELETON.indexOf('export function SecurityLine'))
+    expect(band).toContain('after={<SecurityLine />}')
     expect(read('src/lib/public-site/party-page.tsx')).toContain('<SubPageView')
     // Every word the view draws comes from the page's data or the shared
     // skeleton, so the count below counts what a reader reads.
@@ -297,7 +303,8 @@ describe('Every product page and party door is the home page’s shape, opened a
     // the same way. The panel and the band are the home page's own.
     const STEP_VIEW = read('src/lib/public-site/module-page.tsx')
     const body = STEP_VIEW.slice(STEP_VIEW.indexOf('export function ModulePageView'), STEP_VIEW.indexOf('export function modulePage'))
-    const order = ['<SiteHeader />', 'id="top"', '<CategoryLine', '{m.eyebrow}', '<h1', 'id="pair"', '<LiveDemo', 'id="lines"', 'data-prev-next', '<SignUpBand', '<SecurityLine', '<SkeletonFooter']
+    // On the one grid (Item 0, 2026-12-03): the title section's level-1 heading, and the band closes on the security line.
+    const order = ['<SiteHeader />', 'id="top"', '<CategoryLine', '{m.eyebrow}', 'heading={m.headline}', 'id="pair"', '<LiveDemo', 'id="lines"', 'data-prev-next', '<SignUpBand', '<SkeletonFooter']
       .map((t) => body.indexOf(t))
     expect(order.every((i) => i > 0), JSON.stringify(order)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -521,7 +528,7 @@ describe('Security, About and Contact say only what can be checked', () => {
 
   it('the security position claims no attestation Etyme does not hold', () => {
     const s = all(copyOfCompanyPage(SECURITY))
-    expect(s).toContain('No SOC 2 report, no ISO 27001 certificate, no penetration test.')
+    expect(s).toContain('No independent security report, no ISO 27001 certificate, no penetration test.')
     expect(s).not.toMatch(/\b(SOC 2|ISO 27001)\b[^.]*\b(certified|compliant|attested|audited)\b/i)
   })
 
@@ -532,7 +539,7 @@ describe('Security, About and Contact say only what can be checked', () => {
     expect(SECURITY.blocks.find((b) => b.id === 'done')!.lines).toHaveLength(8)
     expect(SECURITY.blocks.find((b) => b.id === 'not')!.lines).toHaveLength(6)
     const next = SECURITY.blocks.find((b) => b.id === 'next')!
-    expect(next.ordered).toEqual(['Penetration test', 'SOC 2 Type I', 'SOC 2 Type II, then ISO 27001'])
+    expect(next.ordered).toEqual(['Penetration test', 'An independent security report', 'ISO 27001'])
     const when = [...next.ordered!, next.note!].join(' ')
     expect(when).not.toMatch(/\b20\d\d\b|\b(January|February|March|April|May|June|July|August|September|October|November|December)\b|\bQ[1-4]\b/)
     expect(next.note).toBe('No dates yet, because none is contracted.')
@@ -562,7 +569,7 @@ describe('Security, About and Contact say only what can be checked', () => {
     const not = SECURITY.blocks.find((b) => b.id === 'not')!.lines!.map((l) => l.t)
     expect(not).toContain('SAML sign-in is not built.')
     expect(not).toContain('Etyme does not enforce two-step sign-in. Your directory or account does.')
-    expect(not).toContain('No SOC 2 report, no ISO 27001 certificate, no penetration test.')
+    expect(not).toContain('No independent security report, no ISO 27001 certificate, no penetration test.')
     const said = all(copyOfCompanyPage(SECURITY))
     expect(said).not.toMatch(/\bSAML\b(?! sign-in is not built)/)
     expect(said).not.toMatch(/\b(certified|accredited|government[- ]approved|FedRAMP)\b/i)
@@ -592,7 +599,7 @@ describe('Security, About and Contact say only what can be checked', () => {
     expect(offersTheProgramOffice(about)).toEqual([])
     expect(about).not.toMatch(/\bVMS\b|\bMSP\b|vendor management system/i)
     expect(about).not.toContain('paid by suppliers')
-    expect(about).toContain('Price. Free while we test with our first companies. No number until we have one.')
+    expect(about).toContain('Price. Enterprise is free for 60 days. Every edition is on the price page.')
   })
 
   it('the spend-audit landing page with invented numbers is not brought across', () => {
@@ -803,7 +810,7 @@ describe('Four doors for the parties who are not the client, reached by link and
     }
     expect(DOORS[0]).toEqual({ t: 'Clients', href: '/' })
     const view = read('src/lib/public-site/sub-page.tsx')
-    expect(view).toContain('<SignUpBand primary={signUp} band={band} says={bandSays} />')
+    expect(view).toContain('<SignUpBand primary={signUp} band={band} says={bandSays} tone={bandTone} />')
     expect(view).toContain('<SkeletonFooter />')
   })
 
@@ -870,7 +877,7 @@ describe('Four doors for the parties who are not the client, reached by link and
       if (p.slug !== 'contractors') {
         expect(all(copyOfPartyPage(p))).not.toContain(BAND.heading)
         expect(all(copyOfPartyPage(p))).toContain(bandWords(p.band, p.bandSays).heading)
-        expect(all(copyOfPartyPage(p))).toContain('Free while we are testing.')
+        expect(all(copyOfPartyPage(p))).toContain('Free for 60 days.')
       }
     }
     expect(doorAt('program-offices')!.signUp.href).toBe('/signup?type=msp')
@@ -1058,8 +1065,8 @@ describe('Four doors for the parties who are not the client, reached by link and
     }
   })
 
-  it('no door promises “free forever”; the band keeps “Free while we are testing”', () => {
+  it('no door promises “free forever”; the band keeps “Free for 60 days”', () => {
     for (const v of everyDoorView()) expect(all(copyOf(v.href)!), v.href).not.toMatch(/free forever/i)
-    expect(all(copyOf('/for/suppliers?tab=bench')!)).toContain('Free while we are testing.')
+    expect(all(copyOf('/for/suppliers?tab=bench')!)).toContain('Free for 60 days.')
   })
 })

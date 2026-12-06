@@ -8,8 +8,8 @@ vi.mock('@/lib/senders', () => ({
 }))
 
 import { POST } from '@/app/api/market/course-door/route'
-import { CONSENT_WORDS, LEARNER_COOKIE, leadIdFromToken } from '@/lib/public-site/course-door'
-import { learnerFrom } from '@/lib/public-site/course-door-read'
+import { LEARNER_COOKIE, leadIdFromToken } from '@/lib/public-site/course-door'
+import { learnersSoFar, learnerFrom } from '@/lib/public-site/course-door-read'
 import { packOnRecord } from '@/lib/notify/learner-sequence'
 
 /**
@@ -57,7 +57,7 @@ describe('starting a track asks for an email first (decision 158)', () => {
     const rows = await startRows(lead!.id)
     expect(rows).toHaveLength(1)
     expect(rows[0].companyId).toBe(firmId)
-    expect((rows[0].payload as any).consentWords).toBe(CONSENT_WORDS)
+    expect((rows[0].payload as any).consentWords).toBe("Email me about Etyme's free training. I can stop anytime.")
     expect((rows[0].payload as any).startedTrack).toBe('non-it')
   })
 
@@ -113,12 +113,45 @@ describe('starting a track asks for an email first (decision 158)', () => {
     await prisma.automationLog.deleteMany({ where: { action: 'LEARNER_PACK_APPROVED' } })
   })
 
-  it('starting again from the same address writes no second start, and this cut caps nobody', async () => {
+  it('the first-100 count is read from the record', async () => {
+    const before = await learnersSoFar()
     await start({ email: 'counted@visitors-mail.org' })
-    const again = await (await start({ email: 'counted@visitors-mail.org' })).json()
-    expect(again.data.started).toBe(true)
-    const lead = await prisma.marketingLead.findUnique({ where: { email: 'counted@visitors-mail.org' } })
-    expect(await startRows(lead!.id)).toHaveLength(1)
+    expect(await learnersSoFar()).toBe(before + 1)
+    // Asking again, or only leaving an email at the door, counts nobody twice.
+    await start({ email: 'counted@visitors-mail.org' })
+    await POST(req('POST', '/api/market/course-door', { leadType: 'Worker', email: 'door-only@visitors-mail.org', consent: true }))
+    expect(await learnersSoFar()).toBe(before + 1)
+  })
+
+  it('two learners starting at the same moment cannot both take the last free place', async () => {
+    const taken = await learnersSoFar()
+    await prisma.automationLog.createMany({
+      data: Array.from({ length: 99 - taken }, (_, i) => ({
+        action: 'COURSE_DOOR_LEAD', summary: 's', reason: 'r', reversible: false,
+        payload: { leadId: `race-filler-${i}`, startedTrack: 'non-it' },
+      })),
+    })
+    expect(await learnersSoFar()).toBe(99)
+    const replies = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => start({ email: `racer-${i}@visitors-mail.org` }).then((r) => r.json())),
+    )
+    expect(replies.filter((b: any) => b.data.started === true)).toHaveLength(1)
+    expect(await learnersSoFar()).toBe(100)
+  })
+
+  it('once 100 have started, a new browser is told paid places are not open and is not started', async () => {
+    const taken = await learnersSoFar()
+    await prisma.automationLog.createMany({
+      data: Array.from({ length: 100 - taken }, (_, i) => ({
+        action: 'COURSE_DOOR_LEAD', summary: 's', reason: 'r', reversible: false,
+        payload: { leadId: `filler-${i}`, startedTrack: 'non-it' },
+      })),
+    })
+    const res = await start({ email: 'late@visitors-mail.org' })
+    const body = await res.json()
+    expect(body.data.started).toBe(false)
+    expect(body.data.says).toMatch(/Paid places are not open yet/)
+    expect(cookieOf(res)).toBeNull()
   })
 
   it('a track that is not open, or a firm without the learning site, starts nothing', async () => {

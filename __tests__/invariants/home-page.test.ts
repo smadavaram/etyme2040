@@ -16,8 +16,9 @@ import LandingPage, { metadata, viewport } from '@/app/page'
 import { homeSample } from '@/lib/public-site/home-sample'
 import { namedCompanies, sizesTheBuyer, incumbentComparison, unverifiableClaims } from '@/lib/positioning'
 import { LEARN_WORDS, LEARN_TILES } from '@/lib/public-site/learn-tiles'
+import { CITATIONS, citationLine } from '@/lib/public-site/home-learnai-words'
 import { FOOTER_LINKS } from '@/lib/public-site/skeleton-words'
-import { HOME_TITLE, HOME_BADGE, HERO, PRICE, START_FREE, ASK, ROLES, SAMPLE_NOTE, DOOR_READY, homeBodyLines, homeHeroLines } from '@/lib/public-site/home-page-words'
+import { HOME_TITLE, HOME_BADGE, HERO, PRICE, CAPTURE, START_FREE, ASK, ROLES, SAMPLE_NOTE, DOOR_READY, homeBodyLines, homeHeroLines } from '@/lib/public-site/home-page-words'
 
 const ROOT = process.cwd()
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
@@ -57,6 +58,8 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
     // carries the word, so the LearnAI headline is the fourth place, and only its headline.
     const rest = TEXT.split(HERO.offer).join(' ').split(PRICE.body).join(' ').split(PRICE.button).join(' ').split(START_FREE.t).join(' ')
       .split(`${LEARN_WORDS.headline} ${LEARN_WORDS.free}`).join(' ')
+      // Decision 156: the compliance check is the free offer by its ruled name, and its consent line is word for word.
+      .split(CAPTURE.heading).join(' ').split(CAPTURE.consent).join(' ')
     expect(TEXT.split(`${LEARN_WORDS.headline} ${LEARN_WORDS.free}`).length - 1).toBe(1)
     expect(rest).not.toMatch(/\bfree\b/i)
     // And each of the three places is really there.
@@ -136,8 +139,10 @@ describe('The homepage says what the approved design says', () => {
     expect(TEXT).toContain('See who it is for')
   })
 
-  it('every sign-up button opens the sign-up that exists, and nothing on the page is a form that sends', () => {
-    expect(HTML).not.toContain('<form')
+  it('every sign-up button opens the sign-up that exists, and the only form on the page is the compliance check', () => {
+    // Decision 156 (2026-12-04): one email capture for the free compliance check, and nothing else sends.
+    expect(HTML.split('<form').length - 1).toBe(1)
+    expect(HTML).toContain('<form class="mt-6 grid max-w-[560px] gap-3" data-compliance-check=""')
     expect(read('src/app/(auth)/signup/page.tsx')).toContain('export default')
     const signUpLinks = [...HTML.matchAll(/href="(\/signup[^"]*)"/g)].map((m) => m[1])
     // Seven since 2026-12-02: the doors' own call went when they joined the Ask section.
@@ -211,10 +216,11 @@ describe('The homepage never says what it must not', () => {
     expect(HTML).toContain('id="desks"')
   })
 
-  it('never says design partner, and claims no certification Etyme does not hold: SOC 2 is named only to say it is not held yet', () => {
+  it('never says design partner, never says SOC 2, and names a certification only to say the compliance check certifies nothing', () => {
     expect(TEXT).not.toMatch(/design partner/i)
+    expect(TEXT).not.toMatch(/SOC ?2/i)
     const named = TEXT.split(/(?<=[.;])\s+/).filter((x) => /SOC ?2|ISO ?27001|HIPAA|FedRAMP|GDPR[- ]compliant|certified/i.test(x))
-    expect(named.map((x) => x.replace(/^.*?(No SOC 2 yet\.)/, '$1'))).toEqual(['No SOC 2 yet.', "We're a small team building in the open — ask us what we do today before you rely on us."].slice(0, 1))
+    expect(named).toEqual(['Nothing is certified and nothing is attested.'])
   })
 
   it('never says money is paid automatically', () => {
@@ -223,7 +229,10 @@ describe('The homepage never says what it must not', () => {
   })
 
   it('promises no speed and no result', () => {
-    expect(unverifiableClaims(TEXT)).toEqual([])
+    // Pax's F3, 2026-12-03: a superlative inside an approved, attributed citation is the report's claim, not ours.
+    let ours = TEXT.replace(/ ,/g, ',')
+    for (const c of CITATIONS) ours = ours.split(citationLine(c)).join(' ')
+    expect(unverifiableClaims(ours)).toEqual([])
     // Pax's ruling, 2026-12-02: the course headline and the ten topic tiles are locked as written
     // ("in 3 Hours", "Faster, sharper answers" describe the course, not a result Etyme promises).
     let rest = TEXT.split(`${LEARN_WORDS.headline} ${LEARN_WORDS.free}`).join(' ')

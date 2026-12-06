@@ -8,6 +8,7 @@ import { course, trackOf, lessonsOf } from '@/lib/training/courses/index'
 import { EMPTY_PROGRESS, markPart, markDone, lessonDone, lessonsDone, percentDone, isComplete, partsOf, readProgress, DONE_RULE } from '@/lib/training/learn-progress'
 import { evaluateTryIt, checkExercise, missedIn, holds, sameAnswer, stem } from '@/lib/training/courses/try-it'
 import { chapterLabel, lessonNumber, PROJECT_HONEST } from '@/lib/training/courses/lesson-ui'
+import { COMPLETION_WORDS } from '@/lib/public-site/course-door-page'
 import { LessonShell } from '@/app/learn/_components/lesson-shell'
 import type { Lesson } from '@/lib/training/courses/types'
 
@@ -145,8 +146,9 @@ describe('item 16: wrong answers explain the learner\'s own error and say try ag
 
 describe('item 17: the track-complete page keeps the door\'s promise', () => {
   const shell = src('src/app/learn/_components/lesson-shell.tsx')
-  // The door's own "What a completion is" section (COMPLETION_WORDS) is the
-  // conversion build's (70ccba72c) and does not ride this cut from production.
+  it('the door promises a completion on her own record with a link to give', () => {
+    expect(COMPLETION_WORDS.lead).toBe('When you finish, the completion is written on your own record. Anyone you give the link to can look it up there.')
+  })
   it('signed in, the page says the completion is on her record and offers its page and a link to share', () => {
     expect(shell).toContain('Your completion is written on your own record. It names the course, the track and the month you finished.')
     expect(shell).toMatch(/complete && signedIn && <CredentialPanel/)

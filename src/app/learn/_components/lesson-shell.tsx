@@ -8,6 +8,7 @@ import { useProgress } from './use-progress'
 import { JoinPanel } from './join-panel'
 import { VideoSlot } from './video-slot'
 import { CredentialPanel } from './credential-panel'
+import { ReviewPanel } from './review-panel'
 import { stepsOf, recapOf, termsBuiltIn, projectDone, exampleView, recapKey, type Step } from '@/lib/training/courses/structure'
 import { VISUALS } from '@/lib/training/courses/visuals'
 import { HIGHER_LEVELS_HEADING, HIGHER_GOOD_AT } from '@/lib/training/courses/outcomes'
@@ -84,9 +85,9 @@ function Lesson({ lesson: l, label, Nav, onMove, done, parts, video, moment }: {
   const ex = picked == null ? null : checkExercise(l, picked)
   return (
     <div>
-      <p className="text-sm" style={{ color: '#6B6862' }}>{label}</p>
+      <p className="text-sm text-etyme-muted">{label}</p>
       <Nav pos="top" />
-      <h1 className="text-2xl mb-2" style={{ fontFamily: "'Iowan Old Style', Palatino, Georgia, serif" }}>{l.title}</h1>
+      <h1 className="text-2xl mb-2 font-serif">{l.title}</h1>
       {VISUALS[l.key] && <Flowchart chart={VISUALS[l.key]} />}
       <p className="learn-prose mt-3">{l.intro}</p>
       <VideoSlot video={video} />
@@ -243,6 +244,7 @@ function StepPage({ step, track, progress, complete, href, tick, Nav, tenant, fi
         ? <p className="mt-4 font-semibold" data-on-record="yes">Your completion is written on your own record. It names the course, the track and the month you finished. Below, you choose whether its page is shown, and you get a link you can share.</p>
         : <div className="mt-4" data-on-record="no"><p className="font-semibold">You finished every lesson. Nothing is on a record yet.</p><p className="mt-1">You took the track without signing in, so your progress lives in this browser only and is not moved anywhere. A completion on your own record, with a page and a link you can share, is written for a signed-in learner who finishes the track. <a className="underline" href="/login">Sign in</a>, then finish the lessons there.</p></div>)}
       {complete && signedIn && <CredentialPanel tenant={tenant} track={track.key} />}
+      {complete && signedIn && <ReviewPanel tenant={tenant} track={track.key} />}
       {complete && <JoinPanel tenant={tenant} firm={firm} signedIn={signedIn} />}
     </div>
   )

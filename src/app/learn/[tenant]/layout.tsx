@@ -3,12 +3,9 @@ import { learnTenant } from '@/lib/training/learn-read'
 import { styleOf } from '@/lib/public-site/site-look'
 import { VERSION } from '@/lib/training/courses/index'
 import { VisitorNote } from '../_components/visitor-note'
+import { CONTAINER, SECTION_Y } from '@/lib/public-site/grid'
 import { SiteHeader, FooterRow } from '@/lib/public-site/frame'
 import '../learn.css'
-
-/** The public site's container and section rhythm, as the header and footer draw them. */
-const CONTAINER = 'mx-auto max-w-6xl px-4 sm:px-6'
-const SECTION_Y = 'py-8'
 
 /**
  * The learning micro-site of one firm. Free and public. A firm whose
@@ -31,7 +28,7 @@ export default async function LearnLayout({ children, params }: { children: Reac
   const t = await learnTenant(tenant)
   if (!t) notFound()
   const st = styleOf(t.look)
-  const accent = st.accent ?? '#5228FF'
+  const accent = st.accent ?? 'var(--violet)'
   return (
     <div className="learn-root" style={{ ...(st.page ?? {}), ['--learn-accent' as string]: accent }}>
       <SiteHeader />

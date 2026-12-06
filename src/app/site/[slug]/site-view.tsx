@@ -3,15 +3,17 @@ import type { PublicSite } from '@/lib/public-site'
 import type { Measure } from '@/lib/buyer-reputation'
 import { JOIN_BENCH_COPY } from '@/lib/public-site/join-bench'
 import { formatDayLong } from '@/lib/format-date'
-import { FIRM_ASK_COPY, freeSays, telHref } from '@/lib/public-site/firm-page'
+import { FIRM_ASK_COPY, telHref } from '@/lib/public-site/firm-page'
+import { formatDay } from '@/lib/format-date'
 import { orderFor, layoutOf, styleOf, type SectionKey, type SiteLook } from '@/lib/public-site/site-look'
 import { JoinBench } from './join-bench'
 import { ApplyForm, AskAboutForm } from './board-forms'
-import { BOARD_COPY, POOL_SAYS, BENCH_EMPTY, FEED_EMPTY, benchCountSays, groupByArea, AREA_OTHER, type AreaGroup } from '@/lib/public-site/board'
+import { BOARD_COPY, POOL_SAYS, BENCH_EMPTY, FEED_EMPTY, benchHeading, JOIN_BENCH_LINK, NO_SKILLS, availabilityBadge, groupByArea, AREA_OTHER, type AreaGroup } from '@/lib/public-site/board'
 import { mailLeaves } from '@/lib/notify/mail-leaves'
 import { Ask } from '../ask'
 import type { FeaturedCourse } from '@/lib/public-site/door-proof'
 import { LearnDoor } from '@/app/learn/_components/learn-door'
+import { CONTAINER, SECTION_Y, TYPE } from '@/lib/public-site/grid'
 
 /**
  * A company's public page, drawn by the one engine (record 111).
@@ -37,9 +39,20 @@ function Lbl({ children }: { children: ReactNode }) {
 
 type Styled = { look: SiteLook }
 
+/**
+ * A section's heading. On the one-column templates every section is a band on
+ * the one public grid, so its heading is the grid's heading and is measured;
+ * on the Board template it titles a card, one step down, and is not on the
+ * container's left line by design. The tenant's saved font and color win.
+ */
 function H2({ look, children }: Styled & { children: ReactNode }) {
+  const card = layoutOf(look.template).columns === 2
   return (
-    <h2 className="font-serif text-2xl text-etyme-ink tracking-[-0.02em]" style={styleOf(look).heading}>
+    <h2
+      data-grid-heading={card ? undefined : ''}
+      className={`font-serif text-etyme-ink ${card ? TYPE.subheading : TYPE.heading}`}
+      style={styleOf(look).heading}
+    >
       {children}
     </h2>
   )
@@ -203,39 +216,54 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
     // photo only as `benchCardIdentity` filled it: her own yes for this
     // firm (record 158). The count is the cards drawn, from the one reader.
     if (site.joinBench || site.comingFree.length > 0) {
+      const n = site.comingFree.length
       out.comingFree = (
         <>
-          <H2 look={look}>{site.headings.comingFree ?? 'Coming free'}</H2>
-          <p className="text-[15px] text-etyme-muted mt-1.5 max-w-xl leading-relaxed" data-bench-count={site.comingFree.length}>
-            {site.comingFree.length === 0
-              ? BENCH_EMPTY(site.name)
-              : `${benchCountSays(site.comingFree.length)} ${site.comingFreeSummary ?? ''}`.trim()}
-          </p>
-          {site.comingFree.length > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <H2 look={look}>
+              <span data-bench-count={n}>{benchHeading('Bench', n)}</span>
+            </H2>
+            {site.joinBench && (
+              <a href="#join-bench" data-bench-join className="inline-flex min-h-11 items-center text-[14px] font-semibold text-etyme-action-press underline underline-offset-4">
+                {JOIN_BENCH_LINK}
+              </a>
+            )}
+          </div>
+          {n === 0 && (
+            <p className="text-[15px] text-etyme-muted mt-3 max-w-xl">{BENCH_EMPTY(site.name)}</p>
+          )}
+          {n > 0 && (
             <AreaGroups groups={groupByArea(site.comingFree, site.areas, (c) => c.skills)} other={AREA_OTHER.bench} kind="bench" render={(c, i) => (
                 <div
                   key={c.listingId ?? i}
                   data-bench-card={c.listingId ?? ''}
                   className="bg-etyme-surface border border-etyme-rule rounded-lg p-4"
                 >
-                  <div className="flex items-baseline justify-between gap-4">
-                    <div className="min-w-0 flex items-start gap-3">
-                      <BenchPhoto card={c} />
-                      <div className="min-w-0">
-                      {c.name && <p className="text-[15px] text-etyme-ink font-medium" data-bench-name>{c.name}</p>}
-                      <p className="text-[15px] text-etyme-ink">{c.headline ?? 'Consultant'}</p>
-                      <p className="text-[13px] text-etyme-muted mt-0.5">
-                        {[c.location, c.provenAt].filter(Boolean).join(' · ')}
-                      </p>
+                  {/* The first line always carries content (record 159): a card
+                      with no name, photo or role leads with its skills and place,
+                      never a blank corner beside the badge. */}
+                  {benchCardHasIdentity(c) ? (
+                    <>
+                      <div className="flex items-start justify-between gap-3" data-bench-first>
+                        <div className="min-w-0 flex items-start gap-3">
+                          <BenchPhoto card={c} />
+                          <div className="min-w-0">
+                            {c.name && <p className="text-[15px] text-etyme-ink font-medium" data-bench-name>{c.name}</p>}
+                            {c.headline && <p className="text-[15px] text-etyme-ink" data-bench-role>{c.headline}</p>}
+                          </div>
+                        </div>
+                        <AvailabilityBadge c={c} />
                       </div>
-                    </div>
-                    <span className="text-[13px] text-etyme-ink tabular-nums shrink-0">{freeSays(c)}</span>
-                  </div>
-                  {c.skills.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2.5">
-                      {c.skills.slice(0, 6).map((sk) => (
-                        <Chip key={sk} look={look}>{sk}</Chip>
-                      ))}
+                      <div className="mt-2.5"><BenchSkills skills={c.skills} /></div>
+                      <BenchPlace c={c} className="mt-2" />
+                    </>
+                  ) : (
+                    <div className="flex items-start justify-between gap-3" data-bench-first>
+                      <div className="min-w-0">
+                        <BenchSkills skills={c.skills} />
+                        <BenchPlace c={c} className="mt-1.5" />
+                      </div>
+                      <AvailabilityBadge c={c} />
                     </div>
                   )}
                   {site.askBox && c.listingId && (
@@ -373,11 +401,11 @@ function sectionsOf(site: PublicSite): Partial<Record<SectionKey, ReactNode>> {
     // bench's own ask, answered from the letter it sends.
     if (site.joinBench) {
       out.joinBench = (
-        <>
+        <div id="join-bench" className="scroll-mt-6">
           <H2 look={look}>{JOIN_BENCH_COPY.heading}</H2>
           <p className="text-[15px] text-etyme-muted mt-1.5 max-w-xl leading-relaxed">{JOIN_BENCH_COPY.means}</p>
           <JoinBench slug={site.slug} letterCanLeave={mailLeaves()} />
-        </>
+        </div>
       )
     }
   }
@@ -420,71 +448,80 @@ export function SiteView({ site }: { site: PublicSite }) {
   return (
     <div className="min-h-screen bg-etyme-canvas" style={style.page} data-template={look.template}>
       {style.accent && <div className="h-1" style={{ backgroundColor: style.accent }} />}
-      <div className="max-w-3xl mx-auto px-6 py-20">
-        <Header site={site} />
-        {look.pages.length > 0 && (
-          <nav aria-label="Pages" className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-[14px]">
-            {look.pages.map((p) => (
-              <a key={p.slug} href={`/site/${site.slug}/p/${p.slug}`} className="underline underline-offset-4" style={style.accent ? { color: style.accent } : undefined}>
-                {p.title}
-              </a>
-            ))}
-          </nav>
-        )}
-
+      <Header site={site} />
+      <main>
         {layout.columns === 2 ? (
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {keys.map((k) => (
-              <section
-                key={k}
-                data-section={k}
-                className={`bg-etyme-raised border border-etyme-rule rounded-lg p-5 ${layout.wide.includes(k) ? 'sm:col-span-2' : ''}`}
-              >
-                {nodes[k]}
-              </section>
-            ))}
-          </div>
+          <section data-public-section="board" className={`border-t border-etyme-rule ${SECTION_Y}`}>
+            <div data-grid-container="" className={`${CONTAINER} grid grid-cols-1 gap-6 sm:grid-cols-2`}>
+              {keys.map((k) => (
+                <section
+                  key={k}
+                  data-section={k}
+                  className={`bg-etyme-raised border border-etyme-rule rounded-lg p-6 ${layout.wide.includes(k) ? 'sm:col-span-2' : ''}`}
+                >
+                  {nodes[k]}
+                </section>
+              ))}
+            </div>
+          </section>
         ) : (
           keys.map((k) => (
-            <div key={k}>
-              <div className="mt-12 pt-10 border-t border-etyme-rule" />
-              <section data-section={k}>{nodes[k]}</section>
-            </div>
+            <section key={k} data-section={k} data-public-section={k} className={`border-t border-etyme-rule ${SECTION_Y}`}>
+              <div data-grid-container="" className={CONTAINER}>{nodes[k]}</div>
+            </section>
           ))
         )}
-
-        <Footer site={site} />
-      </div>
+      </main>
+      <Footer site={site} />
     </div>
+  )
+}
+
+/** The tenant's own pages, on the header's left line under the name. */
+function PagesNav({ site }: { site: PublicSite }) {
+  const accent = styleOf(site.look).accent
+  if (site.look.pages.length === 0) return null
+  return (
+    <nav aria-label="Pages" className="mt-7 flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
+      {site.look.pages.map((p) => (
+        <a key={p.slug} href={`/site/${site.slug}/p/${p.slug}`} className="inline-flex min-h-11 items-center underline underline-offset-4" style={accent ? { color: accent } : undefined}>
+          {p.title}
+        </a>
+      ))}
+    </nav>
   )
 }
 
 function Header({ site }: { site: PublicSite }) {
   const look = site.look
   return (
-    <header>
+    <header data-public-section="site-header" className={SECTION_Y}>
+      <div data-grid-container="" className={CONTAINER}>
       {look.logoUrl && (
         // The Owner's own logo, from the address they saved.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={look.logoUrl} alt={`${site.name} logo`} className="h-12 w-auto mb-5" />
       )}
-      {site.locations.length > 0 && <Lbl>{site.locations.join(' · ')}</Lbl>}
-      <h1 className="font-serif text-5xl text-etyme-ink mt-3 tracking-[-0.02em] text-balance" style={styleOf(look).heading}>
+      {site.locations.length > 0 && <p className={`${TYPE.eyebrow} text-etyme-muted`}>{site.locations.join(' · ')}</p>}
+      <h1 data-grid-heading="" className={`font-serif text-etyme-ink text-balance ${TYPE.heading}`} style={styleOf(look).heading}>
         {site.name}
       </h1>
       {/* Their words, generated once from their own numbers and editable. The
           facts further down are never generated — they are read live, so
           nothing on this page can go stale. */}
-      <p className="text-[19px] text-etyme-ink mt-3 max-w-xl leading-relaxed">{site.tagline}</p>
-      <p className="text-[15px] text-etyme-muted mt-3 max-w-xl leading-relaxed">{site.intro}</p>
+      <p className={`${TYPE.lead} text-etyme-ink`}>{site.tagline}</p>
+      <p className={`mt-3 ${TYPE.measure} text-[16px] leading-relaxed text-etyme-muted`}>{site.intro}</p>
       {site.verifiedDomain && <p className="text-[13px] text-etyme-verified mt-4">Verified as {site.verifiedDomain}</p>}
+      <PagesNav site={site} />
+      </div>
     </header>
   )
 }
 
 export function Footer({ site }: { site: PublicSite }) {
   return (
-    <footer className="mt-16 pt-8 border-t border-etyme-rule">
+    <footer className="border-t border-etyme-rule">
+      <div data-grid-container="" className={`${CONTAINER} py-8`}>
       <p className="text-[13px] text-etyme-muted">
         {site.name} has been on Etyme since {formatDayLong(site.liveSince)}.
       </p>
@@ -500,6 +537,7 @@ export function Footer({ site }: { site: PublicSite }) {
           Runs on Etyme
         </a>
       </p>
+      </div>
     </footer>
   )
 }
@@ -511,22 +549,26 @@ export function PageView({ site, page }: { site: PublicSite; page: { title: stri
   return (
     <div className="min-h-screen bg-etyme-canvas" style={style.page} data-template={site.look.template}>
       {style.accent && <div className="h-1" style={{ backgroundColor: style.accent }} />}
-      <div className="max-w-3xl mx-auto px-6 py-20">
-        <p className="text-[14px]">
-          <a href={`/site/${site.slug}`} className="underline underline-offset-4" style={style.accent ? { color: style.accent } : undefined}>
-            {site.name}
-          </a>
-        </p>
-        <h1 className="font-serif text-4xl text-etyme-ink mt-6 tracking-[-0.02em] text-balance" style={style.heading}>
-          {page.title}
-        </h1>
-        <div className="mt-6 space-y-4 max-w-xl">
-          {paragraphs.map((t, i) => (
-            <p key={i} className="text-[16px] text-etyme-ink leading-relaxed">{t}</p>
-          ))}
-        </div>
-        <Footer site={site} />
-      </div>
+      <main>
+        <section data-public-section="page" className={SECTION_Y}>
+          <div data-grid-container="" className={CONTAINER}>
+            <p className="text-[15px]">
+              <a href={`/site/${site.slug}`} className="inline-flex min-h-11 items-center underline underline-offset-4" style={style.accent ? { color: style.accent } : undefined}>
+                {site.name}
+              </a>
+            </p>
+            <h1 data-grid-heading="" className={`mt-3 font-serif text-etyme-ink text-balance ${TYPE.heading}`} style={style.heading}>
+              {page.title}
+            </h1>
+            <div className={`mt-6 space-y-4 ${TYPE.measure}`}>
+              {paragraphs.map((t, i) => (
+                <p key={i} className={`${TYPE.body} text-etyme-ink`}>{t}</p>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer site={site} />
     </div>
   )
 }
@@ -552,8 +594,8 @@ function Featured({ site, courses }: { site: PublicSite; courses: FeaturedCourse
               {c.hours != null && <span className="block text-[13px] text-etyme-muted tabular-nums mt-0.5">{c.hours} hours</span>}
               <span aria-hidden="true" className="block mt-3 h-0.5 bg-etyme-rule">
                 <span
-                  className="block h-full w-0 transition-[width] duration-500 ease-out group-hover:w-full group-focus-visible:w-full motion-reduce:w-full motion-reduce:transition-none"
-                  style={{ backgroundColor: accent ?? '#4F6F52' }}
+                  className={`block h-full w-0 transition-[width] duration-500 ease-out group-hover:w-full group-focus-visible:w-full motion-reduce:w-full motion-reduce:transition-none ${accent ? '' : 'bg-etyme-verified'}`}
+                  style={accent ? { backgroundColor: accent } : undefined}
                 />
               </span>
             </a>
@@ -561,6 +603,59 @@ function Featured({ site, courses }: { site: PublicSite; courses: FeaturedCourse
         ))}
       </ul>
     </>
+  )
+}
+
+/**
+ * Availability as a badge (record 159 a): a green dot for free now, an
+ * amber dot for a day ahead. Never a sentence.
+ */
+function AvailabilityBadge({ c }: { c: { daysUntilFree: number; freeOn: string } }) {
+  const b = availabilityBadge(c, (d) => formatDay(d))
+  const now = b.tone === 'now'
+  return (
+    <span
+      data-bench-free={b.tone}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium tabular-nums ${
+        now ? 'border-etyme-verified/30 bg-etyme-verified-wash text-etyme-verified' : 'border-etyme-attention-line bg-etyme-attention-wash text-etyme-attention'
+      }`}
+    >
+      <span aria-hidden className={`h-2 w-2 rounded-full ${now ? 'bg-etyme-verified' : 'bg-etyme-attention'}`} />
+      {b.label}
+    </span>
+  )
+}
+
+/** True where a card has a photo, a name or a role to lead with. */
+function benchCardHasIdentity(c: { name?: string | null; headline: string | null; photoUrl?: string | null }): boolean {
+  return Boolean(c.name || c.headline || (c.photoUrl && c.photoUrl.startsWith('https://')))
+}
+
+/** A card's skills as badges, or the plain words that none were added. */
+function BenchSkills({ skills }: { skills: string[] }) {
+  return skills.length > 0 ? (
+    <div className="flex flex-wrap gap-1.5" data-bench-skills>
+      {skills.slice(0, 6).map((sk) => (
+        <SkillBadge key={sk}>{sk}</SkillBadge>
+      ))}
+    </div>
+  ) : (
+    <p className="text-[13px] text-etyme-faint" data-bench-no-skills>{NO_SKILLS}</p>
+  )
+}
+
+/** Where she is, and where she proved herself, where the record says. */
+function BenchPlace({ c, className }: { c: { location: string | null; provenAt: string | null }; className: string }) {
+  if (!c.location && !c.provenAt) return null
+  return <p className={`text-[13px] text-etyme-muted ${className}`}>{[c.location, c.provenAt].filter(Boolean).join(' · ')}</p>
+}
+
+/** A skill as a badge on a bench card. */
+function SkillBadge({ children }: { children: ReactNode }) {
+  return (
+    <span data-skill-badge className="rounded-full border border-etyme-rule bg-etyme-raised px-2.5 py-0.5 text-[12px] text-etyme-ink">
+      {children}
+    </span>
   )
 }
 

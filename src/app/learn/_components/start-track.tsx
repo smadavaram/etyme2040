@@ -11,8 +11,8 @@ import { nextLessonKey, readProgress, storageKey } from '@/lib/training/learn-pr
  * door's one lead route keeps it, and the same browser goes on into the
  * lesson with no second step. The reply is the same for every address.
  */
-export function StartTrack({ tenant, track, lessonKeys, holder, kid }: {
-  tenant: string; track: string; lessonKeys: string[]; holder: boolean; kid: boolean
+export function StartTrack({ tenant, track, lessonKeys, holder, placesLeft, kid }: {
+  tenant: string; track: string; lessonKeys: string[]; holder: boolean; placesLeft: number; kid: boolean
 }) {
   const [email, setEmail] = useState('')
   const [yes, setYes] = useState(false)
@@ -66,6 +66,7 @@ export function StartTrack({ tenant, track, lessonKeys, holder, kid }: {
     <form className="learn-start" data-start-track="ask" data-first-lesson={first} onSubmit={send} noValidate>
       <h2 className="text-lg font-semibold">{START_WORDS.heading}</h2>
       <p className="text-etyme-muted">{START_WORDS.lead}</p>
+      <p className="text-sm text-etyme-muted tabular-nums" data-places-left={placesLeft}>{START_WORDS.placesLeft(placesLeft)}</p>
       <label className="block text-sm font-semibold" htmlFor="start-email">{kid ? DOOR_WORDS.guardianEmailLabel : DOOR_WORDS.emailLabel}</label>
       <input id="start-email" className="learn-input" type="email" autoComplete="email" inputMode="email" required
         value={email} onChange={(e) => setEmail(e.target.value)} />

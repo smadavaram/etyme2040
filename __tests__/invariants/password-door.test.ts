@@ -478,6 +478,19 @@ describe('round two of the sign-up walk, said as the walk found it', () => {
     expect(read('src/app/(auth)/signup/form.tsx')).toContain("tab === 'candidate' && !claimToken ? PASSWORD_HINT_PERSON : PASSWORD_HINT_COMPANY")
   })
 
+  it('every door page title starts on the card\'s left edge with the fields, on the grid heading scale, never centered', () => {
+    const frame = read('src/app/(auth)/door-frame.tsx')
+    expect(frame).toContain('data-grid-card=""')
+    expect(frame).toContain('export const doorHeading = `font-serif text-etyme-ink text-left ${TYPE.heading}`')
+    for (const f of ['login/page.tsx', 'signup/page.tsx', 'signup/form.tsx', 'reset/page.tsx', 'reset/form.tsx', 'reset/[token]/page.tsx', 'reset/[token]/form.tsx', 'verify/[token]/page.tsx', 'sso/page.tsx', 'sso/finish.tsx']) {
+      const src = read(`src/app/(auth)/${f}`)
+      for (const h of src.match(/<h1 [^>]*>/g) ?? []) {
+        expect(h).toContain('doorHeading')
+        expect(h).not.toContain('text-center')
+      }
+    }
+  })
+
   it('a link with ?as=candidate opens the sign-up form on the candidate tab, and a supplier invitation keeps the company tab', () => {
     const page = read('src/app/(auth)/signup/page.tsx')
     expect(page).toContain("searchParams?.as === 'candidate' && !claimToken ? 'candidate' : 'company'")
@@ -488,7 +501,9 @@ describe('round two of the sign-up walk, said as the walk found it', () => {
   it('the sign-in page sits in the same frame as the other doors, says no false footer, and links the terms', () => {
     const page = read('src/app/(auth)/login/page.tsx')
     expect(page).toContain('<DoorFrame>')
-    expect(page).toContain('font-serif')
+    // The title is the frame's serif on the grid's heading scale (Item 0, 2026-12-03).
+    expect(page).toContain('className={`${doorHeading} mb-1`}')
+    expect(read('src/app/(auth)/door-frame.tsx')).toContain('export const doorHeading = `font-serif')
     expect(page).not.toContain('bg-white')
     expect(page).not.toContain('A personal address signs you in as a consultant')
     expect(page).toContain('<Link href="/terms"')

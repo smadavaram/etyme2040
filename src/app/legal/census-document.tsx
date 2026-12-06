@@ -1,4 +1,5 @@
 import { SiteHeader, SiteFooter } from '@/lib/public-site/frame'
+import { PublicSection } from '@/lib/public-site/public-section'
 import {
   DRAFT_BANNER,
   COUNSEL_QUESTIONS,
@@ -90,11 +91,19 @@ export function CensusAgreementDocument({
   doc: { title: string; intro: string; sections: Section[] }
 }) {
   return (
-    <div className="min-h-screen bg-etyme-canvas text-etyme-ink">
+    // On the one public grid (Item 0): the container and the title sit on
+    // the grid's lines; every block below starts on the grid's left line.
+    <div className="min-h-screen bg-etyme-canvas" data-legal-page="">
+      {/* A legal page ends with the legal text and the standard footer: no marketing band (Pax, 2026-12-03). */}
       <SiteHeader />
-      <main className="px-4 py-8">
-        <div className="mx-auto max-w-[1060px]">
-          <nav className="flex flex-wrap gap-4" aria-label="Legal documents">
+      <main>
+      <PublicSection
+        id="census-agreement"
+        level={1}
+        eyebrow={DRAFT_BANNER.eyebrow}
+        heading={doc.title}
+        above={
+          <nav className="mb-6 flex flex-wrap gap-4" aria-label="Legal documents">
             {NAV.map((p) => (
               <a
                 key={p.href}
@@ -105,16 +114,12 @@ export function CensusAgreementDocument({
               </a>
             ))}
           </nav>
-
-          <header className="mt-5">
-            <p className="eyebrow">{DRAFT_BANNER.eyebrow}</p>
-            <h1 className="headline-serif mt-2 text-[32px] leading-[1.05] [text-wrap:balance] sm:text-[38px]">
-              {doc.title}
-            </h1>
-            <p className={`mt-3 max-w-[64ch] text-[15px] leading-relaxed text-etyme-muted ${WRAP}`}>
-              {doc.intro}
-            </p>
-          </header>
+        }
+      >
+        <div>
+          <p className={`mt-3 max-w-[64ch] text-[15px] leading-relaxed text-etyme-muted ${WRAP}`}>
+            {doc.intro}
+          </p>
 
           <div className="mt-5 rounded-panel border border-etyme-attention bg-etyme-surface p-4">
             <p className="text-[14px] font-semibold leading-snug text-etyme-attention">
@@ -267,6 +272,7 @@ export function CensusAgreementDocument({
             </p>
           </footer>
         </div>
+      </PublicSection>
       </main>
       <SiteFooter />
     </div>

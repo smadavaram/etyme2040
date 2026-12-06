@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { COURSE_TENANT_SLUG, WHAT_ARE_YOU_HREF, CONSENT_LINE, OUTCOME_WORDS, HIGHER_LEVEL_OUTCOMES } from '@/lib/public-site/course-door-page'
+import { OFFER_LINE, COMPLETION_WORDS, NEXT_STEP_WORDS, COURSE_TENANT_SLUG, WHAT_ARE_YOU_HREF, CONSENT_LINE, OUTCOME_WORDS, HIGHER_LEVEL_OUTCOMES } from '@/lib/public-site/course-door-page'
 import { course } from '@/lib/training/courses/index'
 import {
   syllabusOf, hasHigherLevels, trackFigures, levelFigures, courseFigures, SYLLABUS_WORDS, SYLLABUS_PATH, SYLLABUS_FILE,
@@ -13,6 +12,9 @@ import { LearnSection } from '@/lib/public-site/learn-section'
 import { DoorForm } from './door-form'
 import { topicOf } from '@/lib/public-site/tile-lessons'
 import s from './door.module.css'
+import { LearnReviews } from '@/lib/public-site/learn-reviews'
+import { SiteHeader, SiteFooter } from '@/lib/public-site/frame'
+import { PublicSection } from '@/lib/public-site/public-section'
 
 export const metadata: Metadata = {
   title: 'AI from Zero in 3 Hours. Free.',
@@ -41,26 +43,29 @@ export default async function FreeTrainingDoor({ searchParams }: { searchParams?
   const entry = await courseEntry()
   const topic = topicOf(searchParams?.topic)
   return (
-    <div className={s.page}>
-      <header className={s.top}>
-        <Link href="/" className={s.brand}>Etyme</Link>
-      </header>
-      <main>
-        <div className={s.hero}>
-          <LearnSection headingLevel="h1" cta={{ label: 'Choose what you are', href: WHAT_ARE_YOU_HREF }} />
-        </div>
-        <section id="syllabus" className={s.section} aria-labelledby="syllabus-heading">
+    <div className="min-h-screen bg-etyme-canvas">
+      {/* On the one public grid (Item 0, 2026-12-03): the shared header and footer, and every band a public section. */}
+      <SiteHeader />
+      <main className={s.page}>
+        <PublicSection id="course" tone="canvas" bare>
+          {/* The offer line slot: OFFER_LINE, held for the owner's exact words. */}
+          <LearnSection onGrid offerLine={OFFER_LINE} headingLevel="h1" cta={{ label: 'Choose what you are', href: WHAT_ARE_YOU_HREF }} />
+        </PublicSection>
+        <PublicSection id="syllabus" tone="surface">
           <Syllabus entry={entry} />
-        </section>
-        <section id="what-are-you" className={s.section}>
+        </PublicSection>
+        <PublicSection id="what-are-you" tone="canvas">
           <DoorForm entry={entry} topic={topic} />
-        </section>
+        </PublicSection>
+        <PublicSection id="completion" tone="surface" heading={COMPLETION_WORDS.heading} lead={COMPLETION_WORDS.lead}
+          links={[COMPLETION_WORDS.next]}>
+          <ul className={s.list}>{COMPLETION_WORDS.points.map((p) => <li key={p}>{p}</li>)}</ul>
+        </PublicSection>
+        <LearnReviews />
+        <PublicSection id="next-step" tone="canvas" heading={NEXT_STEP_WORDS.heading} lead={NEXT_STEP_WORDS.lead}
+          links={[NEXT_STEP_WORDS.link, NEXT_STEP_WORDS.owner.link]} note={NEXT_STEP_WORDS.owner.line} />
       </main>
-      <footer className={s.foot}>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/terms">Terms</Link>
-        <Link href="/contact">Contact</Link>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

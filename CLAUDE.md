@@ -102,6 +102,10 @@ Full text → 03, 11, 36, 37, 59, 62, 63.
   not the motivation. **Tenure is the moat, never the wedge**: keep the
   tenure ledger correct and do not lead with it. What the wedge is, is not
   decided. A buyer says it; no agent derives it.
+- **The mission** (Sharath, 2026-12-06 → 165): "Contractor work runs on
+  spreadsheets and email, so no one agrees on what is true. Etyme is the one
+  record the whole chain shares, with an agent doing the work on it." The
+  longer problem statement is internal; "AI-first" stays off public pages.
 - **Never lead with AI.** Ask Etyme is met in use, never sold. A
   tenant's own storefront may open on its Ask box when it picks that
   template (→ 79).
@@ -188,7 +192,8 @@ Full text → 03, 11, 36, 37, 59, 62, 63.
   at phone width before it is called built. A fix that changes a drawn
   page's shape goes back through the drawing.
 - **Security is said honestly**: what is done, what is not, what comes
-  next (penetration test, then SOC 2 Type I, then Type II; no date). An
+  next (penetration test, then an independent security report, then ISO
+  27001; no date; no SOC 2 copy anywhere, → 155). An
   enterprise buyer asks for the attestation before signing, so it is
   Phase 1 work.
 - **On a page for a client, never say level, rung, prime or sub, and
@@ -539,6 +544,9 @@ Full text → 40, 11, 56, 68, 72.
 - **The learning site is professional and one with the main site** (Sharath,
   2026-12-05 → 158): one shared chrome; the tripwire email capture first
   (the lead on the record, nothing sent without an approved pack); 19 items.
+- **A tenant's home page is one of six layouts** (Sharath, 2026-12-05 →
+  164): pages (default), profile feed, ranked list, timeline, marketplace,
+  job board; one record, its own branding, never a clone; Pax accepts each.
 - **Plugin sites live on subdomains** (→ 137); the door stays
   etyme.com/learnai and carries the session.
 - **Basic outreach is core, advanced outreach is a plugin** (→ 135):
@@ -1368,6 +1376,20 @@ were.
 - **Fill from the work, not from data entry.** A list that is empty on
   the seeded world is a bug.
 - **Every figure on a screen has a test sentence on the seeded world.**
+- **No paragraph above a table** (Sharath, 2026-12-05 → 159): a one-line
+  heading with what and how many, and its action; status as icons, badges
+  and color, never sentences. Activity is one surface: the log on top,
+  bell-badged rows that need a person held first until read.
+- **Internal pages, reports and documents too** (Sharath, 2026-12-06 →
+  166): less text, short lines; the process drawn first (stages as a diagram,
+  money as a table with numbers), words after; real counts and a verified
+  sample of real rows, never an invented number; "no evidence yet" where none.
+- **UI work starts from a visual target** (→ 159): a positive spec in the
+  brief, a desktop and phone pair beside the target before "done", Pax
+  grades it, and every defect he catches joins the checklist.
+- **Test by doing, twice** (→ 159): the user's own clicks on the live
+  surface, replicated; a fix goes into the harness. Real data first: no
+  invented skills, jobs, names or numbers.
 - **One filled primary action per viewport or section**; the rest are plain
   links. Every public figure traces to its cited source or the live record,
   else it comes out (→ 151).
@@ -1403,6 +1425,18 @@ the one-site pilot; founding firms' $1,000 fee is waived in year one; Learn
 AI is free until 500 finishers (first 500 free for good), then $7 vs $15 is
 tested; a review form is emailed after 30 minutes in the course; no
 lifetime deal yet. Goal $50,000 a month, users above revenue.
+
+**Public pricing changed 2026-12-04 (Sharath via Pax → 155):** the hiring
+firm's record is free; suppliers and contractors join free; suppliers pay on
+the supply side; agent actions metered, rates published before billing;
+consulting $200 an hour. No client or supplier rate, platform fee or 60-day
+trial is shown. Learn AI: "Free for the first 100 learners. $7.99 after.",
+no list price. No SOC 2 copy anywhere.
+
+**No platform fee (Sharath, 2026-12-06 → 163):** the $12,000 and $1,000
+yearly fees are dropped; $20 per active contractor a month for a client,
+first site free; everything a customer pays stays within 1–2% of its
+contractor spend. Supplier rates still unpublished.
 
 **Free while testing; the price is set after five real vendors are using
 it.** Founding firms keep the terms agreed with them, in writing, when a

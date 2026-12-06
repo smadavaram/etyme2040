@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { CTA_PRIMARY } from '@/lib/public-site/grid'
 import { ASK_ABOUT, BOARD_COPY } from '@/lib/public-site/board'
 
 /**
@@ -70,7 +71,7 @@ export function ApplyForm({ slug, firm, job }: { slug: string; firm: string; job
           <span>{BOARD_COPY.consent(firm, job.title)}</span>
         </label>
         {says && <p className="mt-3 text-[13px] text-etyme-attention">{says}</p>}
-        <button type="submit" disabled={busy || !consent} className="mt-4 rounded-md bg-etyme-action px-4 py-2 text-[14px] text-white disabled:opacity-50">
+        <button type="submit" disabled={busy || !consent} className={`mt-4 ${CTA_PRIMARY} disabled:opacity-50`}>
           {busy ? 'Sending…' : `Apply for ${job.title}`}
         </button>
         {!consent && <p className="mt-2 text-[12px] text-etyme-muted">{BOARD_COPY.consentMissing}</p>}
@@ -102,7 +103,7 @@ export function AskAboutForm({ slug, listingId, headline }: { slug: string; list
         <label className="mt-3 block text-[13px] text-etyme-muted" htmlFor={`about-asked-${listingId}`}>What you need</label>
         <textarea id={`about-asked-${listingId}`} rows={2} className={INPUT} value={asked} onChange={(e) => setAsked(e.target.value)} />
         {says && <p className="mt-3 text-[13px] text-etyme-attention">{says}</p>}
-        <button type="submit" disabled={busy} className="mt-4 rounded-md bg-etyme-action px-4 py-2 text-[14px] text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className={`mt-4 ${CTA_PRIMARY} disabled:opacity-50`}>
           {busy ? 'Sending…' : 'Send'}
         </button>
       </form>

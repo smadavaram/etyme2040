@@ -1,5 +1,6 @@
 import { CountedLink } from './counted-link'
 import { CLOSE_BAND, SEE_IT, ASK_A_PERSON } from './funnel'
+import { CONTAINER, SECTION_Y, TYPE, SERIF } from './grid'
 
 /**
  * The band every public page ends in: see it, or ask a person.
@@ -34,10 +35,9 @@ export function CloseBand({ id }: { id?: string } = {}) {
       className="border-t border-etyme-rule bg-etyme-surface"
       data-close-band=""
     >
-      <div className="mx-auto max-w-6xl px-4 py-9 sm:px-6 md:py-20">
-        <h2
-          className="max-w-[26ch] text-balance font-serif text-[24px] leading-tight tracking-[-0.02em] text-etyme-ink md:text-[34px]"
-        >
+      {/* On the one public grid (Item 0, 2026-12-03): the shared container and section rhythm. */}
+      <div data-grid-container="" className={`${CONTAINER} ${SECTION_Y}`}>
+        <h2 data-grid-heading="" className={`max-w-[26ch] text-balance text-etyme-ink ${TYPE.heading}`} style={SERIF}>
           {CLOSE_BAND.heading}
         </h2>
 

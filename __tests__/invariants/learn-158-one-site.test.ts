@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
-import { learnerToken, leadIdFromToken, thanksSays } from '@/lib/public-site/course-door'
-import { START_WORDS, doorAnswerForTrack, trackKeyFor } from '@/lib/public-site/course-door-page'
+import {
+  FREE_PLACES, freePlaces, learnerToken, leadIdFromToken, thanksSays, PLACES_FULL_SAYS,
+} from '@/lib/public-site/course-door'
+import { OFFER_LINE, START_WORDS, doorAnswerForTrack, trackKeyFor } from '@/lib/public-site/course-door-page'
 
 /**
  * Decision 158, items 1 to 3: the learning site looks like the main site,
@@ -52,13 +54,24 @@ describe('one chrome on every learning page (decision 158, item 1)', () => {
 })
 
 describe('the email box that starts a track (decision 158, item 2)', () => {
-  it('this cut carries no first-100 offer, no places count and no paid-places message: those are decision 155 pieces', () => {
-    const box = src('src/app/learn/_components/start-track.tsx')
+  it('the offer reads exactly as decision 155 words it', () => {
+    expect(OFFER_LINE).toBe('Free for the first 100 learners. $7.99 after.')
+    expect(FREE_PLACES).toBe(100)
+  })
+
+  it('the free places left are worked out from the count on the record, never typed', () => {
+    expect(freePlaces(0)).toEqual({ taken: 0, left: 100, full: false })
+    expect(freePlaces(99)).toEqual({ taken: 99, left: 1, full: false })
+    expect(freePlaces(100)).toEqual({ taken: 100, left: 0, full: true })
+    expect(freePlaces(130).left).toBe(0)
+    expect(START_WORDS.placesLeft(37)).toBe('37 of the 100 free places are still open.')
     const page = src('src/app/learn/[tenant]/[track]/page.tsx')
-    const route = src('src/app/api/market/course-door/route.ts')
-    for (const s of [box, page, route, JSON.stringify(START_WORDS)]) {
-      expect(s).not.toMatch(/\$7\.99|first 100|100 free places|Paid places/)
-    }
+    expect(page).toContain('freePlaces(await learnersSoFar())')
+  })
+
+  it('once the free places are taken the page says paid places are not open, and starts nobody', () => {
+    expect(PLACES_FULL_SAYS).toMatch(/100 free places are taken/)
+    expect(PLACES_FULL_SAYS).toMatch(/Paid places are not open yet/)
   })
 
   it('each open track records the same answer the door would have routed to it', () => {

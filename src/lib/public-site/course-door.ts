@@ -49,7 +49,7 @@ export const COURSE_DOOR_SOURCE = 'COURSE_DOOR'
 // ── The words beside the tick ───────────────────────────────────────
 
 export const CONSENT_WORDS =
-  "Email me when the course opens and about Etyme's free training. I can stop anytime."
+  "Email me about Etyme's free training. I can stop anytime."
 
 export const GUARDIAN_WORDS =
   'This is the email of a parent or guardian, not a child. We keep no name or age for a child.'
@@ -70,13 +70,37 @@ export const LEDGER = {
  * for an address already on file tells a stranger who has signed up.
  */
 export function thanksSays(mailCanLeave: boolean, packApproved = true): string {
-  if (mailCanLeave && packApproved) return 'Thank you. If the address is right, one confirmation is on its way, and we write again when the course opens.'
+  if (mailCanLeave && packApproved) return 'Thank you. If the address is right, one confirmation is on its way.'
   return mailCanLeave
     ? 'Thank you. You are on the list. We send no email until our letters are approved, so nothing will arrive yet.'
     : 'Thank you. You are on the list. No email can be sent from here yet, so nothing will arrive until it can.'
 }
 
 // ── Starting a track: the email first (decision 158, item 2) ────────
+
+/**
+ * The tripwire: the first 100 learners take the course free (decision
+ * 155's words, `OFFER_LINE`). The 100 is the owner's ruling; how many
+ * places are taken is never typed, it is read from the record
+ * (`learnersSoFar` in `./course-door-read`).
+ */
+export const FREE_PLACES = 100
+
+export interface FreePlaces { taken: number; left: number; full: boolean }
+
+/** Pure. What the record's count means for the next learner. */
+export function freePlaces(taken: number): FreePlaces {
+  const t = Math.max(0, Math.floor(taken))
+  return { taken: t, left: Math.max(0, FREE_PLACES - t), full: t >= FREE_PLACES }
+}
+
+/**
+ * Said when the 100 free places are taken and the visitor holds no place.
+ * Nobody can pay the $7.99 yet, so the page says that rather than taking
+ * an address on a promise it cannot keep.
+ */
+export const PLACES_FULL_SAYS =
+  'The 100 free places are taken. Paid places are not open yet. You are on the list, and nothing more was started.'
 
 /**
  * The browser's own place on the course: a signed cookie naming the lead,
@@ -216,7 +240,7 @@ export function checkCourseDoorAsk(body: Record<string, unknown>): CourseDoorVer
       code: 'EMAIL_NOT_USABLE',
       says: typed
         ? `"${typed.slice(0, 80)}" is not an address we can write to. Send the whole address, like name@yourcompany.example. Nothing was saved.`
-        : 'An email address, so we can write when the course opens. Nothing was saved.',
+        : 'An email address, so we can write to you. Nothing was saved.',
     }
   }
 

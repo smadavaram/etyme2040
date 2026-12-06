@@ -5,6 +5,7 @@ import {
   LEARN_TILES, LEARN_WORDS, TILE_NEXT, tileDelayMs, finaleDelayMs, tileDoorHref,
 } from './learn-tiles'
 import { TileGlyph } from './learn-icons'
+import { TYPE, SERIF, CTA_PRIMARY, CTA_LINK } from './grid'
 import s from './learn-section.module.css'
 
 /**
@@ -24,6 +25,8 @@ import s from './learn-section.module.css'
  */
 export interface LearnSectionProps {
   cta: { label: string; href: string }
+  /** A plain link instead of the filled button, where the page's one filled button is elsewhere (the home page, 2026-12-04). */
+  plainCta?: boolean
   /** The door's own page has one h1; anywhere else the heading is an h2. */
   headingLevel?: 'h1' | 'h2'
   /** The section's anchor, where a page links to it (the home page's is "learnai"). */
@@ -32,11 +35,21 @@ export interface LearnSectionProps {
   eyebrowStrong?: string
   /** What the caller adds under the call to action, inside the same section. */
   children?: ReactNode
+  /**
+   * On the one public grid (`./grid`): the stage starts on the container's
+   * left line instead of centering at 880px, and the heading and the action
+   * row carry the marks the alignment check measures. The home page sets it.
+   */
+  onGrid?: boolean
+  /** On home only: the tiles and the complete bar span the whole grid column, as wide as the Ask Etyme card (F2, 2026-12-03). */
+  wide?: boolean
+  /** The one factual offer line under the headline. Held for the owner's words: null draws nothing. */
+  offerLine?: string | null
 }
 
 const REDUCED = '(prefers-reduced-motion: reduce)'
 
-export function LearnSection({ cta, headingLevel = 'h2', id, eyebrowStrong = LEARN_WORDS.eyebrowStrong, children }: LearnSectionProps) {
+export function LearnSection({ cta, plainCta = false, headingLevel = 'h2', id, eyebrowStrong = LEARN_WORDS.eyebrowStrong, children, onGrid = false, wide = false, offerLine = null }: LearnSectionProps) {
   const root = useRef<HTMLElement>(null)
   const [started, setStarted] = useState(false)
   const [run, setRun] = useState(0)
@@ -76,9 +89,11 @@ export function LearnSection({ cta, headingLevel = 'h2', id, eyebrowStrong = LEA
       <noscript>
         <style>{`.${s.tile},.${s.finale}{opacity:1;transform:none}.${s.fill}{width:100%}.${s.replay}{display:none}`}</style>
       </noscript>
-      <div key={run} className={`${s.stage} ${playing ? s.play : ''}`}>
-        <p className={s.eyebrow}>{LEARN_WORDS.eyebrow} · <b>{eyebrowStrong}</b></p>
-        <Heading className={s.title}>{LEARN_WORDS.headline} <span className={s.free}>{LEARN_WORDS.free}</span></Heading>
+      <div key={run} className={`${s.stage} ${onGrid ? s.onGrid : ''} ${wide ? s.wide : ''} ${playing ? s.play : ''}`}>
+        <p className={onGrid ? `${TYPE.eyebrow} text-etyme-muted [&_b]:text-etyme-action-press` : s.eyebrow}>{LEARN_WORDS.eyebrow} · <b>{eyebrowStrong}</b></p>
+        {/* On the grid the headline is the grid's one heading scale; the locked words do not move. */}
+        <Heading className={onGrid ? `${TYPE.heading} mb-2 text-balance` : s.title} style={onGrid ? SERIF : undefined} data-grid-heading={onGrid ? '' : undefined}>{LEARN_WORDS.headline} <span className={s.free}>{LEARN_WORDS.free}</span></Heading>
+        {offerLine && <p data-offer-line="" className={`${TYPE.lead} mb-2`}>{offerLine}</p>}
         <p className={s.lede}>{LEARN_WORDS.lede}</p>
 
         <div className={s.track} aria-hidden="true"><div className={s.fill} /></div>
@@ -105,8 +120,8 @@ export function LearnSection({ cta, headingLevel = 'h2', id, eyebrowStrong = LEA
         </div>
       </div>
 
-      <div className={s.controls}>
-        <a className={s.cta} href={cta.href}>{cta.label}</a>
+      <div className={s.controls} data-grid-cta={onGrid ? '' : undefined}>
+        <a className={onGrid ? (plainCta ? `${CTA_LINK} text-etyme-action-press` : CTA_PRIMARY) : s.cta} href={cta.href}>{cta.label}</a>
         {started && (
           <button type="button" className={s.replay} onClick={() => { setLit(0); setRun((r) => r + 1) }}>
             {LEARN_WORDS.replay}

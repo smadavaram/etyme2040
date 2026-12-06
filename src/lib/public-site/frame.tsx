@@ -3,6 +3,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { HEADER, ADDRESS } from './nav'
 import { FOOTER_LINKS } from './skeleton-words'
 import { CloseBand } from './close-band'
+import { CONTAINER } from './grid'
 
 /**
  * The header and footer every page of the public site shares, the home
@@ -55,7 +56,7 @@ export function SiteHeader({ button, links }: { button?: { t: string; href: stri
       className="sticky top-0 z-40 border-b border-etyme-rule bg-etyme-canvas/95 backdrop-blur
                  [html:has(&)]:scroll-pt-[69px] lg:[html:has(&)]:scroll-pt-[69px]"
     >
-      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-x-1 px-4 py-3 sm:gap-x-2 sm:px-6">
+      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center gap-x-1 px-4 py-3 sm:gap-x-2 sm:px-6" data-grid-container="">
         <a href="/" aria-label="Etyme — home" className={`shrink-0 rounded-md ${FOCUS}`}>
           <EtymeLogo size="md" />
         </a>
@@ -107,6 +108,7 @@ export function SiteHeader({ button, links }: { button?: { t: string; href: stri
  * the product pages and the doors draw (`./skeleton`), since 2026-10-15.
  */
 export function SiteFooter() {
+  // The analytics and the one row (`FooterRow`, exported apart for pages that count no visits).
   return <HomeFooter links={FOOTER_LINKS} />
 }
 
@@ -147,11 +149,15 @@ export function HomeFooter({ links }: { links: { t: string; href: string }[] }) 
   )
 }
 
-/** The footer's one row, apart from page analytics, for pages that count no visits (the learning site). */
+/**
+ * The footer's one row with no analytics: for pages that are not
+ * marketing pages (the sign-in doors), which must not count visits.
+ * SiteFooter is this row plus the analytics.
+ */
 export function FooterRow({ links = FOOTER_LINKS }: { links?: { t: string; href: string }[] } = {}) {
   return (
     <footer className="border-t border-etyme-rule">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div data-grid-container="" className={`${CONTAINER} py-8`}>
         {/* Each link is at least 24px tall to tap, and the address line is muted, not faint, to read at 4.5:1 (Pax, Phase 5 rulings b and c). */}
         <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]">
           <span className="font-semibold text-etyme-ink">{'Etyme'}</span>

@@ -701,6 +701,8 @@ ATTRIBUTED.POD_SOLD = { basis: 'RULE' }
 // visitor's own act, recorded. The confirmation email between them is the
 // system's own and is above.
 ATTRIBUTED.COURSE_DOOR_LEAD = { basis: 'RECORDED' }
+// A firm asked for the free compliance check on the home page (decision 156): the visitor's own ticked yes.
+ATTRIBUTED.COMPLIANCE_CHECK_LEAD = { basis: 'RECORDED' }
 ATTRIBUTED.COURSE_DOOR_UNSUBSCRIBED = { basis: 'RECORDED' }
 // "Where are you starting?" on /learnai (decision 151): a signed-in learner
 // answered the starting check; her answers and the level they place her at
@@ -709,6 +711,10 @@ ATTRIBUTED.COURSE_PLACEMENT = { basis: 'RECORDED' }
 ATTRIBUTED.LEARNER_PACK_APPROVED = { basis: 'RECORDED' }
 ATTRIBUTED.LEARN_RANKING_SWITCHED = { basis: 'RECORDED' }
 ATTRIBUTED.BADGE_SHARED = { basis: 'RECORDED' }
+// A learner wrote a review of a track she finished, chose what may be shown,
+// or withdrew it (2026-12-04). Her own act on her own record, never the system's.
+ATTRIBUTED.COURSE_REVIEW_WRITTEN = { basis: 'RECORDED' }
+ATTRIBUTED.COURSE_REVIEW_WITHDRAWN = { basis: 'RECORDED' }
 ATTRIBUTED.TWIN_RULE_SET_SET = { basis: 'RULE' }
 // A settings desk turned Ask Etyme's model on or off for its company
 // (src/lib/model-boundary, 2026-10-13), with the reason in its own words.
