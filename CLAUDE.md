@@ -553,9 +553,18 @@ Full text → 40, 11, 56, 68, 72.
 - **Three doors, one record** (Pax, 2026-12-06 → 170): agency `/site`, vendor
   portal `/portal` (compliance check first; own team reads its book), resume `/c`
   (each section her yes, private by default); a firm that sells and buys holds both.
+- **A tenant's address is always its own door** (Pax, 2026-12-07 → 174): the edge
+  never falls back to Etyme's home page; no door to show reads "This site is not
+  set up yet." with a 404; only www and the bare address serve the main site.
+  A tenant founded by its own people is live at creation (Pax, amends 121/123).
 - **LearnAI is a free, complete course** (Sharath, 2026-12-06 → 168): any tenant
-  assigns it; learners sign in; text-first workbooks made from the videos he
+  assigns it; free courses open to all; signed in saves progress; projects and
+  completions need sign-in; a signed-in Etyme user says yes once on a card;
+  /learnai is the course directory; text-first workbooks made from the videos he
   shares; projects scored with a pass mark, agents draft the grade, a person confirms.
+- **The founder course is an engine** (Pax, 2026-12-06 → 171): "Start Your AI
+  Agency Tonight", free; seven workbook sections write to her record and set up
+  her portal on her yes; no invented number, no promised income; setup never blocked.
 - **Plugin sites live on subdomains** (→ 137); the door stays
   etyme.com/learnai and carries the session.
 - **Basic outreach is core, advanced outreach is a plugin** (→ 135):
@@ -1256,6 +1265,15 @@ Full text → 33, 34, 17, 20, 52, 57, 41, 65, 67, 71, 73, 74, 75, 76, 77.
   page does not. Seeded companies hold only reserved
   domains (.example, .invalid, .local), never a real verified one,
   because joining by domain beats creating.
+- **A defect closes on a saved check** (Pax, 2026-12-06 → 172): the report
+  names the behavior-level check that would have caught it, and that check
+  joins the release gate. A verify walk that worked is saved in
+  `scripts/verify/`; after every deploy `npm run verify` runs read-only against
+  production. `docs/feature-map.md` is generated, never hand-written. Report proof, not claims.
+- **The validation pipeline** (Sharath via Pax, 2026-12-06 → 173): every build
+  passes five gates in order: walk saved as a string test, unit green, 4–5 named
+  scenarios incl. failures, Forge's integration on the cut, Pax's live validation
+  twice. Done only after gate 5; reports use the five-gate line.
 - **The hardest things**: cycle generation; field-level permissions
   (every read path filters by context from the first commit);
   cross-vendor identity resolution (deterministic on consented

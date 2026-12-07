@@ -240,6 +240,22 @@ full integration suite. Only the one release pass at the end counted.
 
 ---
 
+## A defect closes on a saved check — decided by Pax, 2026-12-06 (→ 172)
+
+| Rule | What it means |
+|---|---|
+| A defect closes only on a named check | The check would have caught it, and it has joined the release gate. The defect report names it. |
+| Checks test behavior | Written from the feature map (`docs/feature-map.md`): what a person sees and does. Never a test that mirrors the code. |
+| A verify walk that worked is saved | The first time a walk proves a surface, it becomes a script in `scripts/verify/` or a spec in `__tests__/browser/`. |
+| Every direction carries a proof spec | The report gives proof (the check, its result, the page), never a claim. |
+
+After every deploy, run the read-only checks against production
+(`.claude/skills/verify-surfaces/SKILL.md`): `npm run verify -- https://www.etyme.com --commit=<sha>`.
+They never sign in, write, or create a seat. Regenerate the map with
+`npm run feature-map` whenever a page, a menu link or a check changes.
+
+---
+
 ## What gets work rejected
 
 **A number nobody can stand behind.** Where the data does not support a
@@ -282,3 +298,8 @@ about who is placed.
 L3 is the process with an owner and a service level. L4 is the task an
 agent actually picks up. Both are in the delivery matrix, and a change to
 either belongs in the same commit as the code that caused it.
+
+
+## The validation pipeline (decision 173)
+
+Every build: ① walk saved as a string test in `scripts/verify/` · ② unit green · ③ 4–5 named scenarios with failure paths · ④ Forge: full suite + release check on the cut · ⑤ Pax: live validation by doing, twice. Report: `string test saved (name) · unit N/N · scenarios N/N (names) · integration result · deployed version awaiting Pax validation`.

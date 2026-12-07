@@ -108,6 +108,11 @@ export const EVENT_TYPES = [
   'site.settings_saved',
   'site.change_asked',
 
+  // A signed-in person's yes to move into LearnAI on her Etyme record (2026-12-07)
+  'learnai.consent_given',
+  // A signed-in learner's lesson, part or project tick saved on her record (2026-12-07)
+  'learn.progress_saved',
+
   // A person's own yes to updates (record 117)
   'person.updates_yes_given',
   'person.updates_yes_revoked',

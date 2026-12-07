@@ -313,12 +313,14 @@ export const DOMAINS: Domain[] = [
       'scripts/simulate/stages/supply',
       'app/dashboard/alumni', 'app/dashboard/my-benches', 'app/dashboard/my-page',
       'app/dashboard/training', 'app/api/training',
+      // The founder course's workbook (decision 171): the learner's own answers, and the portal they set up.
+      'app/dashboard/founder', 'app/api/founder',
       // Training that starts, finishes or stops.
       'lib/training',
       // Sign-in back to a LearnAI lesson (decision 168).
       'lib/learn-return',
       // The training micro-site (record 133): its own route tree and its own routes, under the plugin switch.
-      'app/learn', 'app/api/learn',
+      'app/learn', 'app/api/learn', 'app/api/learnai',
       // Project teams (record 120, pods): a plugin, off by default.
       'lib/pods', 'app/api/pods', 'app/dashboard/pods', 'app/pods',
       'app/api/alumni', 'app/api/releasing-soon', 'app/api/benchmark',

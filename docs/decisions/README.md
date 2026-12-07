@@ -185,3 +185,7 @@ built, every release check, every walk and every deploy.
 | 167 | Tenant pages: beautiful, any branding, editable with AI — 2026-12-06 | 349 | [167-tenant-pages-beautiful-any-branding-editable-with-ai-2026-12-06.md](167-tenant-pages-beautiful-any-branding-editable-with-ai-2026-12-06.md) |
 | 168 | LearnAI as a complete course: Sharath's answers — 2026-12-06 | 322 | [168-learnai-complete-course-answers-2026-12-06.md](168-learnai-complete-course-answers-2026-12-06.md) |
 | 170 | Three doors: agency, vendor portal, resume portal — 2026-12-06 | 520 | [170-three-doors-agency-vendor-portal-resume-2026-12-06.md](170-three-doors-agency-vendor-portal-resume-2026-12-06.md) |
+| 171 | Founder course: the workbook engine and three doors — 2026-12-06 | 276 | [171-founder-course-workbook-engine-2026-12-06.md](171-founder-course-workbook-engine-2026-12-06.md) |
+| 172 | Feature map, saved checks, and the defect rule — 2026-12-06 | 349 | [172-feature-map-saved-checks-defect-rule-2026-12-06.md](172-feature-map-saved-checks-defect-rule-2026-12-06.md) |
+| 173 | The validation pipeline — 2026-12-06 | 179 | [173-the-validation-pipeline-2026-12-06.md](173-the-validation-pipeline-2026-12-06.md) |
+| 174 | A tenant's address is always its own door — 2026-12-07 | 469 | [174-a-tenant-address-is-always-its-own-door-2026-12-07.md](174-a-tenant-address-is-always-its-own-door-2026-12-07.md) |

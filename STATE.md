@@ -6,12 +6,16 @@
 
 | In flight | Where | Gate |
 |---|---|---|
+| Item E: feature map (307 surfaces, 26 checked) + saved read-only checks + defect rule (172) | branch; `npm run verify` | Run after every deploy |
 | Home page in the prototype layout (162) | LIVE 1ca6c24 | Pax's visual pass |
 | Tenant pages: agency-first skins + AI edits on the firm's own key (164, 167) | branch only; docs/screens/agency-skins/ | Pax's visual pass, then deploy |
 | LearnAI step 1 (content fixes): done on branch | docs/screens/learnai-step1/ | Pax's review; 1-2-4 line from the tester |
 | LearnAI complete course (168): steps 1–3 done on branch (content fixes; course page; sign-in, submit, agent draft, staff confirm) | docs/screens/learnai-step3/ | Pax's review; deploy on Pax's word |
 | Business course from one video (queued) | docs/learnai/video-sources.md | After AI from Zero is complete; needs the transcript |
 | Three doors (170): agency teams, vendor portal, resume portal | branch; docs/screens/three-doors/ | Pax's visual pass |
+| Founder course: engine, doors and the 22 lessons (171) | branch only | Pax visual pass; the 3/1 vs 2/2 flow split needs a ruling (169) |
+| Tenant address fallback fix (174) | branch | Cut + release check, Pax deploy word, gate 5 |
+| /learnai course directory + free lessons signed out + Etyme consent card (168 amendment) | branch | release check on the cut, then Pax |
 | About page with the mission (165) | prototype: claude.ai/artifact/Npuxf5umAH4rkAeCSGgv3e | Sharath's yes, then build |
 
 | Waiting on a person | Who |
