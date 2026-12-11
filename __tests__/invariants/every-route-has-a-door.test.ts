@@ -48,12 +48,14 @@ const NO_SEAT_NEEDED: Readonly<Record<string, string>> = {
   'bench-invite/[token]': 'A person answering a firm’s invitation to its bench, before they have a seat.',
   'contractor-welcome/[token]': 'A contractor’s first visit from the welcome link, before they have a seat.',
   'shared/[token]': 'A consented share of a document; the token is the credential and expires.',
+  'shared/[token]/document/[id]': 'One file on a consented share; the token is the credential and expires (decision 206).',
   'c/[slug]': 'A consultant’s public page, published by the consultant.',
   'site/[slug]': 'A company’s public site, published by the company.',
   'site/[slug]/ask': 'A client’s question from a staffing firm’s public page: lands as a notice to the firm’s own seats that put people forward, never in Etyme’s lead list; reads nothing back.',
   'site/[slug]/apply': 'Apply from a job on a staffing firm’s public board (record 157): writes one application at the firm for a job the page shows, with the applicant’s ticked yes, and asks her onto the bench by the Join the bench letter; one reply on every path, reads nothing back.',
   'site/[slug]/join': 'Join the bench from a staffing firm’s public page: sends the firm’s own bench invitation to the address typed, answered only from the letter’s signed link; the reply is one sentence on every path and reads nothing back.',
   'health': 'Says the deployment is up; reads no company.',
+  'billing/webhook': 'The payment provider’s signed report that a link was paid (decision 169): the signature on the raw body is the credential, checked before anything is read; a bad signature writes nothing; each event once; nothing is paid out.',
   'ready': 'The public readiness page: which edges are proven, never whose data.',
   'demo': 'The demo door: seats a visitor in the seeded demo world, never a real company.',
   'demo/sign-out': 'Ends a visitor’s demo seat by clearing its cookie; reads nothing.',
@@ -122,15 +124,23 @@ function helpersThatOpen(file: string, src: string): Set<string> {
   return names
 }
 
+/**
+ * An exported handler: `export async function GET`, or the same handler
+ * wrapped so its errors are reported, `export const GET = reportingErrors(`
+ * (lib/alerts). A wrapped handler is still a handler and still needs a door.
+ */
+const HANDLER = /^export\s+(?:(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\b|const\s+(GET|POST|PUT|PATCH|DELETE)\s*=\s*reportingErrors\()/
+const verbOf = (c: string) => { const m = c.match(HANDLER); return m ? m[1] ?? m[2] : undefined }
+
 /** Each exported handler in the file that reaches no door. */
-function handlersWithoutADoor(file: string): string[] {
-  const src = stripComments(readFileSync(file, 'utf8'))
+function handlersWithoutADoor(file: string, raw: string = readFileSync(file, 'utf8')): string[] {
+  const src = stripComments(raw)
   const opens = helpersThatOpen(file, src)
   const calls = (chunk: string) => DOOR.test(chunk) || [...opens].some((h) => new RegExp(`\\b${h}\\(`).test(chunk))
 
   // Functions in the same file that reach a door, followed through calls.
-  const chunks = src.split(/(?=^(?:export\s+)?(?:async\s+)?function\s+\w+|^(?:export\s+)?const\s+\w+\s*=\s*async)/m)
-  const nameOf = (c: string) => (c.match(/function\s+(\w+)/) ?? c.match(/const\s+(\w+)\s*=/))?.[1]
+  const chunks = src.split(/(?=^(?:export\s+)?(?:async\s+)?function\s+\w+|^(?:export\s+)?const\s+\w+\s*=\s*async|^export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE)\s*=\s*reportingErrors\()/m)
+  const nameOf = (c: string) => verbOf(c) ?? (c.match(/function\s+(\w+)/) ?? c.match(/const\s+(\w+)\s*=/))?.[1]
   let grew = true
   while (grew) {
     grew = false
@@ -141,9 +151,9 @@ function handlersWithoutADoor(file: string): string[] {
     }
   }
   return chunks
-    .filter((c) => /^export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\b/.test(c))
+    .filter((c) => HANDLER.test(c))
     .filter((c) => !calls(c))
-    .map((c) => c.match(/function\s+(\w+)/)![1])
+    .map((c) => verbOf(c)!)
 }
 
 const keyOf = (file: string) => relative(API, dirname(file)).split(sep).join('/')
@@ -164,6 +174,19 @@ describe('every route that touches company data goes through the one door', () =
       'These routes never resolve a seat. Call getCallerContext and act only on caller.company, ' +
         'or name the route in NO_SEAT_NEEDED with the reason it needs no seat:\n  ' + unaccounted.join('\n  ')
     ).toEqual([])
+  })
+
+  it('a handler wrapped in reportingErrors is still read as a handler, so wrapping one never takes it out of this check', () => {
+    const at = join(API, 'payroll/periods/route.ts')
+    const open = "import { reportingErrors } from '@/lib/alerts'\nexport const GET = reportingErrors('x GET', async () => {\n  return Response.json({ data: 1 })\n})\n\nexport const POST = reportingErrors('x POST', async (request: Request) => {\n  const { caller, error } = await getCallerContext(request)\n  return error ?? Response.json({ data: caller.person.id })\n})\n"
+    expect(handlersWithoutADoor(at, open)).toEqual(['GET'])
+    // And every handler wrapped in the app today is one this check reads.
+    const wrapped = routeFiles().flatMap((f) =>
+      [...stripComments(readFileSync(f, 'utf8')).matchAll(/^export\s+const\s+(GET|POST|PUT|PATCH|DELETE)\s*=\s*(\w+)/gm)]
+        .filter((m) => !VERBS.test(m[2]))
+        .map((m) => `${keyOf(f)} ${m[1]} = ${m[2]}(`))
+    expect(wrapped.filter((w) => !w.endsWith('= reportingErrors(')), 'a handler exported through a wrapper this check does not read').toEqual([])
+    expect(wrapped.length).toBeGreaterThan(0)
   })
 
   it('the import routes and a company’s locations go through the door and never read a company from the request', () => {

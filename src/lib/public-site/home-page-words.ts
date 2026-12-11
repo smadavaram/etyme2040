@@ -10,13 +10,16 @@
  * section's id stays `desks`, a machine name.
  */
 
-export const HOME_TITLE = 'Etyme | Enterprise contingent workforce management'
+import { PRICING, SEAT_TIERS } from '@/lib/money/pricing-flow'
+import { LEARN_WORDS } from './learn-tiles'
+
+/** Decision 210 (§4): the page title drops "Enterprise". The badge keeps the category. */
+export const HOME_TITLE = 'Etyme | Contingent workforce management'
 export const HOME_BADGE = 'Enterprise contingent workforce management.'
 
 export const HOME_NAV: readonly { t: string; href: string }[] = [
   { t: 'Who it is for', href: '#desks' },
   { t: 'Ask Etyme', href: '#ask' },
-  { t: 'Proof', href: '#proof' },
   { t: 'Price', href: '#price' },
 ]
 export const START_FREE = { t: 'Start free', href: '/signup' } as const
@@ -28,11 +31,6 @@ export const HERO = {
   offer: 'Free for the first five firms. No card, no contract — we set it up with you.',
   seeRole: 'See who it is for',
   micro: 'Set up with you, on your own contractors. Suppliers and contractors join at no cost.',
-  stats: [
-    { b: 'No spreadsheet', s: 'Rates, papers and approvals live on one record — not in five tabs and an inbox.' },
-    { b: 'No Friday chase', s: 'Timesheets arrive matched. You sign. The invoice writes itself from the signed week.' },
-    { b: 'No side hires', s: 'Every contractor comes through the same door, whoever asked for them.' },
-  ],
 } as const
 
 export const ROLES = {
@@ -63,12 +61,6 @@ export const ASK = {
   tag: 'Demo — not a customer',
   cfoShow: 'See the CFO view',
   cfoNote: 'The CFO view is one view of the same record — the cards above run the work day to day. Demo figures — not a customer.',
-  doorsHeading: 'The same record, in the chat your firm already uses',
-  doors: [
-    { mark: 'T', h: 'Microsoft Teams', p: 'Approvals and alerts inside Teams, signed in through your work account.', soon: false, ready: true },
-    { mark: 'G', h: 'Google Chat', p: 'The same record in Google Chat, signed in through your work account.', soon: true, ready: false },
-    { mark: 'W', h: 'WhatsApp', p: 'Timesheet reminders and approvals where contractors actually reply.', soon: true, ready: false },
-  ],
   doorsNote: 'Client tenants sign in only through their own identity provider — no password back door.',
   cta: 'See it with your numbers',
   ctaLine: 'Same questions, answered from your own record.',
@@ -109,8 +101,16 @@ export const GUARANTEE = {
   ],
   cta: 'Get started',
   ctaLine: 'Put your next invoice through all three checks.',
-  notHeading: "What Etyme doesn't do yet",
-  not: [
+} as const
+
+/**
+ * Honesty (decision 210, Confidence Flow step 5): what Etyme does not do
+ * yet, its own block after the proof, word for word as before.
+ */
+export const HONESTY = {
+  cta: 'See the price',
+  heading: "What Etyme doesn't do yet",
+  items: [
     { b: 'Not payroll.', t: 'Etyme tracks and matches the work; your suppliers still pay their people.' },
     { b: 'Not a job board.', t: 'No marketplace of strangers — only your suppliers and your contractors.' },
     { b: 'Not for thousands of contractors.', t: "Built for firms running contractors across many suppliers. If we are not the right fit, we'll tell you honestly." },
@@ -132,21 +132,21 @@ export const CAPTURE = {
 } as const
 
 export const FEATURES =
-  'In it: Jobs · Submissions · Timesheets · Invoices · Papers · Tenure · Suppliers. Suppliers and contractors join at no cost. Signs in with your work account. Exports to your accounting system.'
+  'In it: Jobs · Submissions · Timesheets · Invoices · Papers · Tenure · Suppliers. Signs in with your work account. Exports to your accounting system.'
 
-/** Said on a door Etyme has not built yet: a public sentence is something the reader can check. */
-export const DOOR_SOON = 'Not live yet'
+
 /**
- * Said on a door that is built and no firm has connected yet (Pax's
- * ruling, 2026-12-02): Teams reads this, not live, until a real firm
- * connects it.
+ * The price (decision 210, §1): one tier system by team seats, after 60 free
+ * days. No per-seat charge, no Tier 4. Workers, clients and viewers are free
+ * and outside the seat count. AI is bought in the app; implementation is
+ * priced separately and holds no number. The intro paragraph above the tabs
+ * is gone (§4): the cards say it. Every figure is read from `SEAT_TIERS`.
  */
-export const DOOR_READY = 'Ready, not yet in use'
+const dollarsOf = (cents: number) => `$${cents / 100}`
 
-/** The price line as ruled in decision 155, with the 60-day free trial Pax published on 2026-12-06 ("WITH the 60-day free trial"). */
 export const PRICE = {
   heading: 'Price',
-  body: 'The record is free for the firm that hires. No card, no contract — we set it up with you. Suppliers and contractors join at no cost; suppliers pay on the supply side after 60 days free, and agent actions are metered — rates are published before metered billing begins.',
+  note: 'Workers, clients and viewers are free and are never seats. AI is bought in the app as prepaid bundles. Implementation is priced separately.',
   button: 'Start free',
   rateCard: { t: 'How pricing works', href: '/pricing' },
 } as const
@@ -175,9 +175,9 @@ export const SAMPLE_NOTE = 'Demo and sample companies are labeled as such. They 
 export const PAGE_BAR: readonly { t: string; href: string }[] = [
   { t: 'Overview', href: '#top' },
   { t: 'Who it is for', href: '#desks' },
-  { t: 'Price', href: '#price' },
   { t: 'Ask Etyme', href: '#ask' },
   { t: 'Proof', href: '#proof' },
+  { t: 'Price', href: '#price' },
   { t: 'Resources', href: '#resources' },
   { t: 'Questions', href: '#faq' },
 ]
@@ -193,30 +193,20 @@ export const PREVIEW = {
 
 export interface PlanCard { h: string; who: string; price: string; unit?: string; terms: string; items: readonly string[]; feat?: boolean; link?: { t: string; href: string } }
 
+const tierCards = (featured: string): PlanCard[] => SEAT_TIERS.map((t) => ({
+  h: t.name, who: `Up to ${t.maxSeats} team seats.`, price: dollarsOf(t.priceCents), unit: 'a month',
+  terms: `Free for ${PRICING.freeDays} days. Monthly, or once for life.`, feat: t.key === featured, items: [],
+}))
+
 export const PLANS = {
   tabsLabel: 'Who is buying',
   tabs: [
-    {
-      key: 'clients', t: 'For the firm that hires',
-      cards: [
-        { h: 'The firm that hires', who: 'Every site, every supplier.', price: 'Free', terms: 'The record is free for the firm that hires. No card, no contract — we set it up with you.', feat: true,
-          items: ['Every supplier and contractor on one record', 'Papers checked before day one', 'Signs in with your work account'] },
-        { h: 'Agent actions', who: 'The work agents do on the record.', price: 'Metered', terms: 'Metered per action; rates published before metered billing begins.', items: [] },
-        { h: 'Consulting', who: 'Setup and import help.', price: '$200', unit: 'an hour', terms: 'Only if you want it.', items: [] },
-      ],
-    },
-    {
-      key: 'suppliers', t: 'For suppliers',
-      cards: [
-        { h: 'Join a client’s record', who: 'Your client runs on Etyme.', price: 'Free', terms: 'A supplier or contractor joins a client’s record at no cost.', items: [] },
-        { h: 'Suppliers pay on the supply side', who: 'Your own firm on Etyme.', price: 'Free', unit: 'for 60 days', terms: 'What a supplier pays after that is not on this page yet.', feat: true, items: [] },
-        { h: 'Consulting', who: 'Setup and import help.', price: '$200', unit: 'an hour', terms: 'Only if you want it.', items: [] },
-      ],
-    },
+    { key: 'clients', t: 'For the firm that hires', cards: tierCards('TIER_2') },
+    { key: 'suppliers', t: 'For suppliers', cards: tierCards('TIER_2') },
     {
       key: 'contractors', t: 'For contractors',
       cards: [
-        { h: 'Contractor', who: 'You work through a firm on Etyme.', price: 'Free', terms: 'A supplier or contractor joins a client’s record at no cost.', feat: true, items: [] },
+        { h: 'Contractor', who: 'You work through a firm on Etyme.', price: 'Free', terms: 'Workers are never charged.', feat: true, items: [] } as PlanCard,
       ],
     },
   ] as const satisfies readonly { key: string; t: string; cards: readonly PlanCard[] }[],
@@ -232,12 +222,24 @@ export const RESOURCES = {
   ],
 } as const
 
+/** LearnAI, one tile and its link (decision 210, §4), in the low-risk first step. The headline is the owner's, locked. */
+export const LEARNAI_TILE = {
+  h: `${LEARN_WORDS.headline} ${LEARN_WORDS.free}`,
+  p: 'A course for you and your team, from the first step.',
+  t: 'See the course',
+  href: '/learnai',
+} as const
+
 export const FAQ = {
   heading: 'Questions buyers ask',
   items: [
-    { q: 'Do our suppliers or contractors pay to join?', a: 'No. Suppliers and contractors join at no cost. Suppliers pay on the supply side after their first 60 days.' },
-    { q: 'Is there a contract or a card to start?', a: 'No card and no contract. We set it up with you, on your real contractors.' },
+    { q: 'Do contractors pay anything?', a: 'No. Workers are never charged and are never seats. Team seats start after the first 60 days.' },
+    { q: 'Is there a contract or a card to start?', a: 'No card and no contract. Every charge is a payment link; no card is kept.' },
     { q: 'Is Etyme payroll?', a: 'No. Etyme tracks and matches the work. Your suppliers still pay their people.' },
+    { q: 'How long does setup take?', a: 'Sign up and name your company, and it works at once. Then one checklist. Every item can wait, and we do the setup with you.' },
+    { q: 'Can we bring in our own records?', a: 'Yes. Load a CSV of your contractors, suppliers or codes. You check the columns and a preview before anything is saved.' },
+    { q: 'How is our data kept safe?', a: 'You sign in with your work account. Every read of a person’s record is logged. Tax IDs and bank details are masked. The security page says what is done and what is not.' },
+    { q: 'What happens if we leave?', a: 'Your record is not deleted. If you stop paying after the first 60 days, it turns read-only and stays yours to read.' },
   ],
   more: 'How pricing works',
 } as const
@@ -247,7 +249,7 @@ export const HOME_HEADLINE = `${HERO.line1} ${HERO.line2}`
 
 /** The hero's lines, in reading order: the badge first, then the headline and what follows it. */
 export function homeHeroLines(): string[] {
-  return [HOME_BADGE, HOME_HEADLINE, HERO.sub, HERO.offer, START_FREE.t, HERO.seeRole, HERO.micro, ...HERO.stats.flatMap((s) => [s.b, s.s])]
+  return [HOME_BADGE, HOME_HEADLINE, HERO.sub, HERO.offer, START_FREE.t, HERO.seeRole, HERO.micro]
 }
 
 /** Every line below the hero that is the page's own text, in reading order; the sample's lines go where the Ask panel is. */
@@ -255,13 +257,13 @@ export function homeBodyLines(sample: string[] = []): string[] {
   return [
     ROLES.kicker, ROLES.heading, ROLES.lead, ...ROLES.cards.flatMap((c) => [c.h, c.p, ROLES.link]), ROLES.cta, ROLES.ctaLine,
     PAIN.kicker, PAIN.heading, PAIN.lead, ...PAIN.today.flatMap((t) => [t.b, t.t]), PAIN.fix, PAIN.cta,
-    PRICE.heading, PRICE.body, ...PLANS.tabs.flatMap((tab) => [tab.t, ...tab.cards.flatMap((c: PlanCard) => [c.h, c.who, c.price, ...(c.unit ? [c.unit] : []), c.terms, ...c.items, ...(c.link ? [c.link.t] : [])])]), FEATURES, PRICE.button, PRICE.rateCard.t,
     ASK.kicker, ASK.heading, ASK.lead, ASK.title, ASK.tag, ...sample, ASK.cfoShow, ASK.cfoNote,
-    ASK.doorsHeading, ...ASK.doors.flatMap((d) => [d.h, d.p]), ASK.doorsNote, ASK.cta, ASK.ctaLine,
+    ASK.doorsNote, ASK.cta, ASK.ctaLine,
     GUARANTEE.kicker, GUARANTEE.heading, GUARANTEE.sub, GUARANTEE.demoTag, ...GUARANTEE.items, GUARANTEE.cta, GUARANTEE.ctaLine,
-    GUARANTEE.notHeading, ...GUARANTEE.not.flatMap((n) => [n.b, n.t]),
+    HONESTY.heading, ...HONESTY.items.flatMap((n) => [n.b, n.t]), HONESTY.cta,
+    PRICE.heading, ...PLANS.tabs.flatMap((tab) => [tab.t, ...tab.cards.flatMap((c: PlanCard) => [c.h, c.who, c.price, ...(c.unit ? [c.unit] : []), c.terms, ...c.items, ...(c.link ? [c.link.t] : [])])]), PRICE.note, FEATURES, PRICE.button, PRICE.rateCard.t,
     CAPTURE.kicker, CAPTURE.heading, CAPTURE.what, CAPTURE.emailLabel, CAPTURE.consent, CAPTURE.send, CAPTURE.later,
-    RESOURCES.kicker, RESOURCES.heading, ...RESOURCES.cards.flatMap((c) => [c.h, c.p, c.t]),
+    RESOURCES.kicker, RESOURCES.heading, ...RESOURCES.cards.flatMap((c) => [c.h, c.p, c.t]), LEARNAI_TILE.h, LEARNAI_TILE.p, LEARNAI_TILE.t,
     FAQ.heading, ...FAQ.items.flatMap((f) => [f.q, f.a]), FAQ.more,
     START.heading, START.lead, ...START.points, START.talk, START_FREE.t,
     SAMPLE_NOTE,

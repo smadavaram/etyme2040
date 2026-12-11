@@ -105,6 +105,8 @@ export const DELETE_ORDER = [
   // The money loop's month, a decision a person opened and the record
   // ledger (2026-11-21) name a firm, a legal entity, people and a sell
   // line, so they go before all of them; a month names its decision.
+  // A written pay period and its issued stubs (2026-12-08) name a firm, a person and a buy line.
+  'PayStub', 'PayPeriod',
   'PayrollDraft', 'MoneyChain', 'DecisionItem', 'RecordAction',
   // The ledger of every email attempt (2026-11-22) names a firm and the
   // person who acted by id alone, so it goes before both.
@@ -144,11 +146,19 @@ export const DELETE_ORDER = [
   'Affiliate', 'AffiliateAttribution', 'AffiliateAttributionCorrection', 'SubscriptionReceipt', 'SubscriptionReceiptReversal', 'AffiliateCommissionEntry', 'AffiliateStatement', 'AffiliatePayoutBatch', 'AffiliatePayoutItem',
   // The recruiter's attestation and the Track B meter (2026-11-28): append-only, kept the same way.
   'AffiliateAttestation', 'CreatorMeterEvent',
+  // Pricing, the complete flow (decision 169): charges, credits, the live switches and payment events, kept the same way.
+  'BillingCharge', 'CreditLedgerEntry', 'ChargeTypeSwitch', 'PaymentWebhookEvent',
+  // The settled pricing (decision 189): absorb choices, refunds and payment reports, kept the same way.
+  'ClientFeeAbsorbChange', 'PaymentRefund', 'EtymeInvoicePaymentReport',
+  // The adopted pricing (decision 175): flow-origin changes, AI caps and one-day lifts, kept the same way.
+  'FlowOriginChange', 'AiCapSetting', 'AiCapLift',
+  // Etyme's own books (decision 177): its invoices to firms, credit notes, reminders, the platform ledger and the close, kept the same way.
+  'EtymeInvoiceLine', 'EtymeCreditNote', 'DunningReminder', 'EtymeInvoice', 'PlatformLedgerEntry', 'MonthClose', 'ProviderInvoice',
   // Layer 9 (record 87): a line's message names the run, the receipt, its
   // line and the payer; the payer's coding settings name the payer.
   'BillFeedMessage', 'CompanyCoding',
   'Credential', 'EmailToken', 'SignInFailure', 'Context', 'ProgramSeat', 'ProgramSeatRequest', 'TradeLinkRequest', 'AccessLog', 'Interview', 'IdentityMatch', 'SupplierInvite',
-  'Counterparty', 'CompanyContact', 'BenchListing', 'BenchWant', 'BenchHolidaySwitch', 'VisaDocument', 'VisaEvent', 'MasterAgreementVersion',
+  'Counterparty', 'CompanyContact', 'OnboardingAsk', 'BenchListing', 'BenchWant', 'BenchHolidaySwitch', 'VisaDocument', 'VisaEvent', 'MasterAgreementVersion',
   'AgreementSignature', 'EarlyPaymentDiscount', 'HeadcountPlan', 'ApprovalRuleVersion', 'RequirementApproval',
   'RequirementInvitation', 'Match', 'Lead', 'Representation', 'DoNotSubmit', 'BuyContractCandidate',
   // A commission row (2026-11-08) names a sell or buy line and the people
@@ -189,9 +199,10 @@ export const DELETE_ORDER = [
   'SupplierCertification', 'OwnershipAttestation', 'DiversityRegistration',
   'DocumentShareItem', 'DocumentShareAccess', 'SiteCompliancePass', 'DocFile', 'WeekApprovalFile', 'WeekApprovalContract', 'DocumentRequirement', 'ImportRow', 'Holiday',
   'PacketItem', 'WebhookDelivery', 'CompanyDomain', 'SubdomainAlias', 'CustomDomain', 'Check', 'TextMessage',
-  'CreditNote', 'PaymentRunItem', 'ClassificationCall', 'ExemptAssertion', 'MarketingLead',
+  'CreditNoteLine', 'CreditNote', 'PaymentRunItem', 'ClassificationCall', 'ExemptAssertion', 'MarketingLead',
   'ReconciliationRun', 'SourcedContact', 'DataRequest', 'LegalHold', 'BreachCompany', 'CensusFile',
-  'CensusRead', 'OrderMilestone', 'Role', 'ConsultantProfile', 'VisaPetition', 'ApprovalRule', 'Submission',
+  // A one-time charge (2026-12-09) goes beside the milestone: both sit on an order, after the bill lines that name them.
+  'CensusRead', 'OrderCharge', 'OrderMilestone', 'Role', 'ConsultantProfile', 'VisaPetition', 'ApprovalRule', 'Submission',
   // A firm's acceptance of an expense (2026-10-19) goes before the expense,
   // the firm and the person who decided.
   'ExpenseAcceptance',
@@ -209,7 +220,7 @@ export const DELETE_ORDER = [
   // own settings name only who set them, so they go before the person.
   'ExternalIdentity', 'IdentityProvider', 'ScimToken', 'DirectoryConnection', 'CompanySignInPolicy',
   'PlatformSettingChange', 'PlatformSetting',
-  'OvertimeDecision', 'Invoice', 'Expense', 'VendorBill', 'LedgerAccount', 'JournalEntry', 'Conversation',
+  'OvertimeDecision', 'Invoice', 'Expense', 'ExpenseType', 'PostingPeriodEvent', 'VendorBill', 'LedgerAccount', 'JournalEntry', 'Conversation',
   'Verification', 'GovernanceRule', 'Cohort', 'Course', 'DocumentShare', 'DocInstance', 'Import', 'Event',
   'DocumentPacket', 'WebhookSubscription', 'AgentRun', 'PaymentRun', 'Breach', 'CensusRequest',
   'WeekApproval', 'WorkAssertion', 'Resume', 'BuyContract', 'RemitTo', 'Incident', 'DocumentType', 'GovernancePolicy',
@@ -226,7 +237,7 @@ export const DELETE_ORDER = [
  * stops here. A demo row that points at one of them is not a thread to
  * the real world: deleting the demo row takes nothing real away.
  */
-export const KEPT = ['JobRun', 'Incident', 'MarketingLead', 'SecurityEvent', 'Affiliate', 'AffiliateAttribution', 'AffiliateAttributionCorrection', 'SubscriptionReceipt', 'SubscriptionReceiptReversal', 'AffiliateCommissionEntry', 'AffiliateStatement', 'AffiliatePayoutBatch', 'AffiliatePayoutItem', 'AffiliateAttestation', 'CreatorMeterEvent'] as const
+export const KEPT = ['JobRun', 'Incident', 'MarketingLead', 'SecurityEvent', 'Affiliate', 'AffiliateAttribution', 'AffiliateAttributionCorrection', 'SubscriptionReceipt', 'SubscriptionReceiptReversal', 'AffiliateCommissionEntry', 'AffiliateStatement', 'AffiliatePayoutBatch', 'AffiliatePayoutItem', 'AffiliateAttestation', 'CreatorMeterEvent', 'BillingCharge', 'CreditLedgerEntry', 'ChargeTypeSwitch', 'PaymentWebhookEvent', 'ClientFeeAbsorbChange', 'PaymentRefund', 'EtymeInvoicePaymentReport', 'FlowOriginChange', 'AiCapSetting', 'AiCapLift', 'EtymeInvoiceLine', 'EtymeCreditNote', 'DunningReminder', 'EtymeInvoice', 'PlatformLedgerEntry', 'MonthClose', 'ProviderInvoice'] as const
 
 /**
  * Parents with no owner of their own, deleted once the demo world was
@@ -257,6 +268,12 @@ export const ORPHANED_WITH_THE_WORLD = ['Engagement'] as const
  */
 export type LooseRole = 'OWNED' | 'LINK' | 'RECORD'
 export const LOOSE: Record<string, { as: LooseRole; to?: string[] }> = {
+  // Decision 205: who set the accounting settings, released a payment
+  // block, took an item off a run, or closed a month: history, kept.
+  'Company.accountingSettingsSetById': { as: 'RECORD' },
+  'VendorBill.paymentBlockReleasedById': { as: 'RECORD' },
+  'PaymentRunItem.excludedById': { as: 'RECORD' },
+  'PostingPeriodEvent.byId': { as: 'RECORD' },
   // Affiliate ledger (record 129): history, kept whatever it names.
   'Affiliate.accountPersonId': { as: 'RECORD' },
   'Affiliate.ownCompanyId': { as: 'RECORD' },
@@ -287,6 +304,71 @@ export const LOOSE: Record<string, { as: LooseRole; to?: string[] }> = {
   'AffiliatePayoutItem.batchId': { as: 'RECORD' },
   'AffiliatePayoutItem.affiliateId': { as: 'RECORD' },
   'AffiliatePayoutItem.statementId': { as: 'RECORD' },
+  // Pricing (decision 169): money history, kept whatever it names.
+  'BillingCharge.tenantCompanyId': { as: 'RECORD' },
+  'BillingCharge.linkId': { as: 'RECORD' },
+  'BillingCharge.createdByPersonId': { as: 'RECORD' },
+  'CreditLedgerEntry.tenantCompanyId': { as: 'RECORD' },
+  'CreditLedgerEntry.agentRunId': { as: 'RECORD' },
+  'CreditLedgerEntry.chargeId': { as: 'RECORD' },
+  'ChargeTypeSwitch.setByPersonId': { as: 'RECORD' },
+  'PaymentWebhookEvent.chargeId': { as: 'RECORD' },
+  // The adopted pricing (decision 175): history, kept whatever it names.
+  'FlowOriginChange.sellContractId': { as: 'RECORD' },
+  'FlowOriginChange.byPersonId': { as: 'RECORD' },
+  'AiCapSetting.tenantCompanyId': { as: 'RECORD' },
+  'AiCapSetting.personId': { as: 'RECORD' },
+  'AiCapSetting.setByPersonId': { as: 'RECORD' },
+  'AiCapLift.tenantCompanyId': { as: 'RECORD' },
+  'AiCapLift.personId': { as: 'RECORD' },
+  'AiCapLift.byPersonId': { as: 'RECORD' },
+  'CreditLedgerEntry.actorPersonId': { as: 'RECORD' },
+  'SellContract.flowOriginSetById': { as: 'RECORD' },
+  'AgentRun.actorPersonId': { as: 'RECORD' },
+  // Etyme's own books (decision 177): history, kept whatever it names.
+  'EtymeInvoice.tenantCompanyId': { as: 'RECORD' },
+  'EtymeInvoice.chargeId': { as: 'RECORD' },
+  'EtymeInvoice.createdByPersonId': { as: 'RECORD' },
+  'EtymeCreditNote.byPersonId': { as: 'RECORD' },
+  'EtymeInvoiceLine.invoiceId': { as: 'RECORD' },
+  'EtymeCreditNote.invoiceId': { as: 'RECORD' },
+  'DunningReminder.invoiceId': { as: 'RECORD' },
+  'PlatformLedgerEntry.tenantCompanyId': { as: 'RECORD' },
+  'PlatformLedgerEntry.byPersonId': { as: 'RECORD' },
+  'MonthClose.lockedByPersonId': { as: 'RECORD' },
+  'ProviderInvoice.enteredByPersonId': { as: 'RECORD' },
+  // The settled pricing (decision 189): money history, kept whatever it names.
+  'Payment.recordedByPersonId': { as: 'RECORD' },
+  // Settlement (2026-12-08): who confirmed it, kept as history.
+  'Payment.confirmedByPersonId': { as: 'RECORD' },
+  // The fresh second check behind a payment run's release (2026-12-08).
+  'PaymentRun.secondCheckEventId': { as: 'RECORD' },
+  // What a credit note released (2026-12-08): plain ids, the lines they named are gone.
+  'CreditNoteLine.sellContractId': { as: 'RECORD' },
+  'CreditNoteLine.timesheetId': { as: 'RECORD' },
+  'CreditNoteLine.expenseId': { as: 'RECORD' },
+  'CreditNoteLine.milestoneId': { as: 'RECORD' },
+  'PayPeriod.fileGeneratedById': { as: 'RECORD' },
+  // The release that issued the stub: the payroll run's own log row, kept as history (docs/decisions/191).
+  'PayStub.releaseId': { as: 'RECORD' },
+  'AffiliateCommissionEntry.chargeId': { as: 'RECORD' },
+  'BillingCharge.sourceInvoiceId': { as: 'RECORD' },
+  'BillingCharge.sourcePaymentId': { as: 'RECORD' },
+  'BillingCharge.reversesChargeId': { as: 'RECORD' },
+  'BillingCharge.onBehalfOfCompanyId': { as: 'RECORD' },
+  'ClientFeeAbsorbChange.supplierCompanyId': { as: 'RECORD' },
+  'ClientFeeAbsorbChange.clientCompanyId': { as: 'RECORD' },
+  'ClientFeeAbsorbChange.byPersonId': { as: 'RECORD' },
+  'EtymeInvoice.reportedByPersonId': { as: 'RECORD' },
+  'EtymeInvoice.confirmedByPersonId': { as: 'RECORD' },
+  'EtymeInvoicePaymentReport.invoiceId': { as: 'RECORD' },
+  'EtymeInvoicePaymentReport.reportedByPersonId': { as: 'RECORD' },
+  'EtymeInvoicePaymentReport.decidedByPersonId': { as: 'RECORD' },
+  'PaymentRefund.etymeInvoiceId': { as: 'RECORD' },
+  'PaymentRefund.paymentId': { as: 'RECORD' },
+  'PaymentRefund.requestedByPersonId': { as: 'RECORD' },
+  'PaymentRefund.approvedByPersonId': { as: 'RECORD' },
+  'EtymeCreditNote.chargeId': { as: 'RECORD' },
   // The twin's ledger is history: who acted and about what, kept as it was.
   // The actor is a person's id or the twin's kind, so it is no row's key.
   'RecordAction.recordId': { as: 'RECORD' },
@@ -296,6 +378,8 @@ export const LOOSE: Record<string, { as: LooseRole; to?: string[] }> = {
   'Cohort.trainerPersonId': { as: 'RECORD' },
   'Assessment.assessorPersonId': { as: 'RECORD' },
   'Certification.issuedByPersonId': { as: 'RECORD' },
+  // Decision 211: the firm whose ask to go public waits on her; emptied when that firm goes.
+  'ConsultantProfile.publicAskedByCompanyId': { as: 'LINK', to: ['Company'] },
   'BenchAsk.askedByPersonId': { as: 'RECORD' },
   'BenchAsk.companyId': { as: 'OWNED', to: ['Company'] },
   // LearnAI projects (decision 168): her work goes with her and her firm; who confirmed it is history.
@@ -505,6 +589,7 @@ export const LOOSE: Record<string, { as: LooseRole; to?: string[] }> = {
   'Interview.requestedById': { as: 'RECORD' },
   'Interview.noShowBy': { as: 'RECORD' },
   'Interview.decidedById': { as: 'RECORD' },
+  'OrderCharge.createdById': { as: 'RECORD' },
   'OrderMilestone.acceptedById': { as: 'RECORD' },
   'OrderMilestone.deliveredById': { as: 'RECORD' },
   'IdentityMatch.decidedById': { as: 'RECORD' },
@@ -551,6 +636,7 @@ export const LOOSE: Record<string, { as: LooseRole; to?: string[] }> = {
   'ProjectHold.placedSubmissionId': { as: 'RECORD' },
   'Verification.uploadedById': { as: 'RECORD' },
   'Verification.verifiedById': { as: 'RECORD' },
+  'Verification.hrDecidedById': { as: 'RECORD' },
   'DocumentType.createdById': { as: 'RECORD' },
   'DocumentEdition.recordedById': { as: 'RECORD' },
   'DocumentBacking.recordedById': { as: 'RECORD' },

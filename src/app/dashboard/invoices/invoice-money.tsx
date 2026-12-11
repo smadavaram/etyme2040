@@ -3,6 +3,7 @@
 import { OwnerGateLine } from '@/components/owner-gate-line'
 import { useEffect, useState } from 'react'
 import { compact as fmtMinor, amount as fmtMinorExact, fromUnits } from '@/lib/money-display'
+import { stillToPay } from '@/lib/money/paid-beyond-total'
 import { minorPerUnit } from '@/lib/money'
 import { plainDate } from '@/lib/plain-date'
 import { PAYMENT_METHODS, payMethodFor } from '@/lib/money/pay-method'
@@ -288,6 +289,9 @@ export function InvoiceMoney({
   // is offered to anybody to pay.
   const gateSaysPay = payPanel.kind === 'PAY'
 
+  // More paid than the total is said, never read as "Paid in full" (walk D4).
+  const left = stillToPay(invoice.totalMinor, paid, invoice.currency)
+
   return (
     <section className="space-y-6">
       {/* Who it is paid to, and against which order. */}
@@ -392,10 +396,11 @@ export function InvoiceMoney({
         </div>
         <div className="border-t border-etyme-rule pt-3 flex items-center justify-between">
           <p className="text-xs font-semibold text-etyme-muted">Still to pay</p>
-          <p className="text-sm font-semibold tabular-nums">
-            {outstanding > 0 ? fmtMinorExact(outstanding, invoice.currency) : 'Paid in full'}
+          <p className={`text-sm font-semibold tabular-nums ${left.overpaid ? 'text-etyme-danger' : ''}`}>
+            {left.figure}
           </p>
         </div>
+        {left.says && <p role="alert" className="text-[12px] text-etyme-danger">{left.says}</p>}
         <p className="text-[11px] text-etyme-muted">Due {plainDate(invoice.dueAt)}</p>
       </div>
 
@@ -427,8 +432,7 @@ export function InvoiceMoney({
         <div className="border-t border-etyme-rule pt-6">
           <p className="eyebrow mb-2">Pay this invoice receipt</p>
           <p className="text-sm text-etyme-muted">
-            Not yet. Your supplier has raised it but not submitted it, so it has not been checked
-            against the hours you approved or the purchase order. It can be paid once it has.
+            Not yet. Your supplier raised it but has not submitted it, so it is unchecked. It can be paid once checked.
           </p>
         </div>
       )}
@@ -597,7 +601,7 @@ function BankCheck({
         <dt className="text-etyme-muted">Account</dt><dd className="text-etyme-ink tabular-nums">ending {facts.accountLast4 ?? '????'}</dd>
       </dl>
       <p className="mt-2 text-sm text-etyme-muted">
-        Check these against the supplier’s own proof, such as a voided check or a bank letter. Your name and today’s date go on the check.
+        Check against the supplier’s proof, such as a voided check or bank letter. Your name and today’s date are recorded.
       </p>
       <button
         type="button"

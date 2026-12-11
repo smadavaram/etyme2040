@@ -1,4 +1,7 @@
 import { mailLeaves } from '@/lib/notify/mail-leaves'
+import { publicLinkOnCard } from '@/lib/public-profile-link'
+import { factsOfAsk, onboardingOnCard } from '@/lib/candidate-onboarding/onboarding-request'
+import { consentOf, docsOnCard } from '@/lib/candidate-onboarding/her-documents'
 import { NextRequest, NextResponse } from 'next/server'
 import { reportError } from '@/lib/alerts'
 import { prisma } from '@/lib/db'
@@ -212,6 +215,7 @@ export async function GET(request: NextRequest) {
             firmSkills: true,
             firmLocation: true,
             firmNotes: true,
+            firmPhone: true,
           },
         }
       : false,
@@ -302,6 +306,30 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // Decision 211: her documents, read only for people who said yes to this firm's onboarding.
+  // Each firm's ask is its own row: only this firm's are read.
+  const askRows = companyId && profiles.length
+    ? await prisma.onboardingAsk.findMany({
+        where: { companyId, consultantId: { in: profiles.map((p) => p.id) } },
+        select: { consultantId: true, companyId: true, askedAt: true, acceptedAt: true },
+      })
+    : []
+  const askOf = (consultantId: string) => onboardingOnCard(factsOfAsk(askRows.find((a) => a.consultantId === consultantId)), companyId)
+  const acceptedHere = profiles.filter((p) => askOf(p.id).state === 'ACCEPTED').map((p) => p.personId)
+  const docRows = acceptedHere.length
+    ? await prisma.verification.findMany({
+        where: { personId: { in: acceptedHere }, type: { in: ['I9_EVERIFY', 'BACKGROUND_CHECK'] } },
+        orderBy: { createdAt: 'desc' },
+        select: { personId: true, type: true, section1CompletedAt: true, result: true },
+      })
+    : []
+  const docsOf = (personId: string) => {
+    const mine = docRows.filter((r) => r.personId === personId)
+    return {
+      section1CompletedAt: mine.find((r) => r.type === 'I9_EVERIFY' && r.section1CompletedAt)?.section1CompletedAt ?? null,
+      consentAt: consentOf(mine.filter((r) => r.type === 'BACKGROUND_CHECK'))?.at ?? null,
+    }
+  }
   const data = profiles.map((p) => {
     const isSubject = p.personId === caller.person.id
     const showRate = isSubject || canSeeCost
@@ -353,6 +381,16 @@ export async function GET(request: NextRequest) {
       // domain): the row offers no Resend, as Bench's row does (`offersSend`).
       sample: demoEmail(p.person.primaryEmail ?? ''),
       workAuth: typed ? typed.workAuth : p.workAuth,
+      // Decision 211, Pax's ruling 5: before her yes on a record whose words
+      // are not this firm's, only a phone it typed itself (`firmReadsAt`);
+      // the phone she supplied only after her yes.
+      phone: typed ? typed.phone : p.phone ?? null,
+      // Decision 211 addition 3: the public link's badge and, once on, its
+      // address. Before her yes a firm reads only its own ask, never her page.
+      publicLink: publicLinkOnCard(p, typed != null, companyId),
+      // Decision 211 addition 2: this firm's own onboarding ask, and her answer to it.
+      onboarding: askOf(p.id),
+      documents: docsOnCard(askOf(p.id).state, docsOf(p.personId)),
       rateFloor: showRate ? (typed ? typed.rateFloor : p.rateFloor) : undefined,
       availableFrom: typed ? typed.availableFrom : p.availableFrom?.toISOString() ?? null,
       visibility: typed ? typed.visibility : p.visibility,
@@ -508,6 +546,7 @@ export async function POST(request: NextRequest) {
                 skills: skills.map((s: unknown) => String(s)),
                 location: typeof location === 'string' && location.trim() ? location.trim() : null,
                 workAuth: workAuth || null,
+                phone: typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim() : null,
                 availableFrom: availableFrom ? new Date(availableFrom) : null,
                 visibility: 'INTERNAL',
               },
@@ -603,6 +642,7 @@ export async function POST(request: NextRequest) {
         skills,
         location,
         workAuth,
+        phone: typeof body.phone === 'string' ? body.phone : null,
         rateFloor: rateFloor != null ? parseInt(String(rateFloor), 10) : null,
         availableFrom: availableFrom ? new Date(availableFrom) : null,
       },

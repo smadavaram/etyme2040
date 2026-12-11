@@ -166,14 +166,13 @@ export interface BillingStraddle {
  * two, and nothing is lost today.
  */
 export function billingStraddle(straddle: Straddle): BillingStraddle {
-  if (straddle !== 'SPLIT') return { straddle, instead: null }
-
-  return {
-    straddle: 'END',
-    instead:
-      'one week bills once per contract, so the days falling in the earlier period ' +
-      'cannot be billed there and the whole week is billed in the period its last worked day falls in',
-  }
+  // Decision 198 (2026-12-09): SPLIT is recordable now. A bill line carries
+  // its own service period and InvoiceLine is unique on (timesheetId,
+  // sellContractId, servicePeriodStart), so each month's days have a line
+  // to go on. A day of an earlier month nobody billed rides on the next
+  // bill as its own prior-month line (lib/money/service-period), so no
+  // signed hour is billed to nobody.
+  return { straddle, instead: null }
 }
 
 export interface Terms {
@@ -415,6 +414,14 @@ export function hoursInPeriod(sheet: Sheet, period: Period, straddle: Straddle):
 
   const daily = Object.entries(sheet.days ?? {})
 
+  // Decision 198 rules on a week across a month end. A bill for dates that
+  // do not end on a month edge keeps the whole-week-where-it-ends rule.
+  const monthEdge =
+    (sheetStart >= period.start || period.start.getUTCDate() === 1) &&
+    (sheetEnd <= period.end || addDays(period.end, 1).getUTCDate() === 1)
+  const keptWhole = straddle === 'SPLIT' && !monthEdge
+  if (keptWhole) straddle = 'END'
+
   if (straddle === 'SPLIT' && daily.length > 0) {
     let hours = 0
     let counted = 0
@@ -448,8 +455,9 @@ export function hoursInPeriod(sheet: Sheet, period: Period, straddle: Straddle):
 
   if (!goesHere) return null
 
-  const why =
-    straddle === 'SPLIT'
+  const why = keptWhole
+    ? 'dates that do not end on a month edge are not split, so the whole week is billed in the period its last worked day falls in'
+    : straddle === 'SPLIT'
       ? 'no daily hours recorded, so the whole timesheet is billed where it ends'
       : straddle === 'START'
         ? 'whole timesheet billed where its first worked day falls'

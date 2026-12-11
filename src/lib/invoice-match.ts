@@ -1,7 +1,8 @@
+import { flagCutFallbacks, type CutFallbackCase } from '@/lib/money/cut-fallback-flag'
 import { prisma } from '@/lib/db'
 import type { Prisma } from '@prisma/client'
 import { threeWayMatch, decimalToCents, type MatchInput, type MatchResult } from '@/lib/three-way-match'
-import { liveWaivers } from '@/lib/money/keyed-lines'
+import { liveWaivers, waiverFromInvoiceOverride } from '@/lib/money/keyed-lines'
 import { rateInForce } from '@/lib/contract-rate'
 import { bandsOf, billableInPeriod, periodFor, type AcceptedCut, type Band, type Period } from '@/lib/periods'
 import { lineFor, type Decision } from '@/lib/overtime'
@@ -14,6 +15,7 @@ import { payersOwn } from '@/lib/money/expense-acceptance'
 import { acceptancesOn } from '@/lib/money/expense-acceptance-read'
 import { payeeBankGate } from '@/lib/money/payee-bank'
 import { DRAWS_NOTHING } from '@/lib/money/bill-state'
+import { monthJudged, signedOnLine } from '@/lib/money/service-period'
 
 /**
  * A line as this file needs to read it: the money on it, and the records
@@ -199,7 +201,7 @@ export function recompute(
  */
 export interface LineFact {
   lineId: string
-  kind: 'HOURS' | 'EXPENSE' | 'MILESTONE'
+  kind: 'HOURS' | 'EXPENSE' | 'MILESTONE' | 'CHARGE'
   personId: string | null
   personName: string
   /** The job the line bills, where one is on the contract. */
@@ -224,6 +226,8 @@ export type MatchWithLines = MatchResult & {
   lines: LineFact[]
   /** Where an exception was recorded for another total and so no longer stands — the sentence. */
   voidedWaiver?: string | null
+  /** M4: an over-bill exception waiting for its second approver — the sentence. */
+  awaitingSecond?: string | null
 }
 
 /**
@@ -265,6 +269,14 @@ const MATCH_INCLUDE = {
           // are read once for both after this read (`MATCH_CONTRACT_SELECT`).
           expense: { select: { id: true, status: true, total: true } },
           milestone: { select: { id: true, status: true, amountCents: true } },
+          // A one-time charge line: the charge as it stands on its sales
+          // order, and the two firms on that order for the sentence.
+          orderCharge: {
+            select: {
+              id: true, amountCents: true, orderId: true, description: true,
+              order: { select: { issuedBy: { select: { name: true } }, issuedTo: { select: { name: true } } } },
+            },
+          },
           timesheet: {
             select: {
               id: true, status: true, totalHours: true,
@@ -289,7 +301,7 @@ const MATCH_INCLUDE = {
         },
       },
       workOrder: true,
-      matchOverrides: { include: { by: { select: { name: true } } } },
+      matchOverrides: { include: { by: { select: { name: true } }, secondBy: { select: { name: true } } } },
       engagement: {
         select: { sellContracts: { select: { workOrderId: true }, take: 1 } },
       },
@@ -417,12 +429,18 @@ export async function matchLoaded(invoices: readonly LoadedInvoice[], opts: Matc
     acceptancesOn(allLines.flatMap((l) => (l.expenseId ? [l.expenseId] : []))),
   ])
   const facts: SharedFacts = { onOrders, receiptsDrawn: new Map(drawn), rateRows, carried, expenseDecisions }
-  for (const inv of invoices) out.set(inv.id, matchFrom(inv, facts, opts))
+  const fellBack: CutFallbackCase[] = []
+  for (const inv of invoices) out.set(inv.id, matchFrom(inv, facts, opts, fellBack))
+  if (fellBack.length > 0) await flagCutFallbacks(fellBack)
   return out
 }
 
 /** The check on one loaded invoice. No database: everything it reads was read above. */
-function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = {}): MatchWithLines {
+/** What a line with no person on it is called: a milestone, a one-time charge, or an expense. */
+const lineNoun = (l: { milestone: unknown; orderCharge: unknown }): string =>
+  l.milestone ? 'Milestone' : l.orderCharge ? 'One-time charge' : 'Expense'
+
+function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = {}, fellBack?: CutFallbackCase[]): MatchWithLines {
 
   const inv = invoice
 
@@ -474,8 +492,16 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
   // overtime, at the multiplier on the seller's own line (the founder,
   // 2026-10-19). A line billing the top is not in the map.
   const carried = facts.carried
+  // A line carrying its own service period (decision 198) is priced on it.
+  const lineServed = (line: object): Period | null => {
+    const x = line as { servicePeriodStart?: Date | null; servicePeriodEnd?: Date | null }
+    if (!x.servicePeriodStart || !x.servicePeriodEnd) return null
+    // Inside one month, judged on that month's edges, as the generator priced it.
+    const month = monthJudged(x.servicePeriodStart)
+    return x.servicePeriodEnd.getTime() <= month.end.getTime() ? month : { start: x.servicePeriodStart, end: x.servicePeriodEnd, label: '' }
+  }
   const premiumOn = (line: PricedLine & { id: string }): number | null =>
-    recompute(line, billedPeriod, null, carried.get(line.id) ?? null)?.premiumCents ?? null
+    recompute(line, lineServed(line) ?? billedPeriod, null, carried.get(line.id) ?? null)?.premiumCents ?? null
 
   // ── The receipt is the payer's signature ────────────────────────────
   //
@@ -516,10 +542,43 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
   // the hours check.
   const cutPricing = (l: (typeof invoice.invoiceLines)[number]): Working | null => {
     const r = receiptOf(l)
-    return r.cut ? recompute(l, billedPeriod, r.cut, carried.get(l.id) ?? null) : null
+    return r.cut ? recompute(l, lineServed(l) ?? billedPeriod, r.cut, carried.get(l.id) ?? null) : null
   }
-  const approvedOn = (l: (typeof invoice.invoiceLines)[number]): number =>
-    cutPricing(l)?.hours ?? receiptOf(l).hours
+  // Decision 198: where this bill's lines for a week bill only some of its
+  // days (their service periods), what was approved is counted on those
+  // days only: the payer's cut priced on them, else the hours worked on them.
+  const servedSpan = (tsId: string): Period | null => {
+    const on = invoice.invoiceLines.filter((x) => x.timesheetId === tsId && x.servicePeriodStart && x.servicePeriodEnd)
+    if (on.length === 0) return null
+    const start = new Date(Math.min(...on.map((x) => x.servicePeriodStart!.getTime())))
+    const end = new Date(Math.max(...on.map((x) => x.servicePeriodEnd!.getTime())))
+    const ts = on[0].timesheet!
+    const sod = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+    if (start.getTime() <= sod(ts.periodStart) && end.getTime() >= sod(ts.periodEnd)) return null
+    return { start, end, label: '' }
+  }
+  const approvedOn = (l: (typeof invoice.invoiceLines)[number]): number => {
+    const span = l.timesheetId ? servedSpan(l.timesheetId) : null
+    if (!span) {
+      // The week's own approved hours: the cut priced on the whole bill, never one line's days.
+      const r = receiptOf(l)
+      return r.cut ? (recompute(l, billedPeriod, r.cut, carried.get(l.id) ?? null)?.hours ?? r.hours) : r.hours
+    }
+    return hoursOnSpan(l, span)
+  }
+  // What was signed on some days of a line's week: the payer's cut priced on them, else the hours worked on them.
+  const hoursOnSpan = (l: (typeof invoice.invoiceLines)[number], span: Period): number => {
+    const r = receiptOf(l)
+    if (r.cut) {
+      const priced = recompute(l, span, r.cut, carried.get(l.id) ?? null)
+      // Decision 209, answer 12: escalated, not ruled. The whole week's hours stand as before; the case is flagged.
+      if (!priced) fellBack?.push({ invoiceId: inv.id, invoiceNumber: inv.number, lineId: l.id, timesheetId: l.timesheetId, sellContractId: l.sellContractId, wholeWeekHours: r.hours })
+      return priced?.hours ?? r.hours
+    }
+    const from = span.start.toISOString().slice(0, 10), to = span.end.toISOString().slice(0, 10)
+    const days = (l.timesheet!.days as Record<string, number>) ?? {}
+    return Math.round(Object.entries(days).filter(([d]) => d >= from && d <= to).reduce((n, [, h]) => n + (Number(h) || 0), 0) * 100) / 100
+  }
 
   // ── A waiver describes one total ────────────────────────────────────
   //
@@ -529,13 +588,7 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
   // same invoice at $12,000. Now it is void once the total changes, said
   // in a sentence, and somebody records it again if it still stands.
   const waivers = liveWaivers(
-    invoice.matchOverrides.map(o => ({
-      code: o.code,
-      reason: o.reason,
-      byName: o.by.name,
-      at: o.createdAt,
-      totalCentsAtOverride: o.invoiceTotalCentsAtOverride,
-    })),
+    invoice.matchOverrides.map(waiverFromInvoiceOverride),
     decimalToCents(invoice.total, invoice.currency),
     invoice.currency,
     'invoice'
@@ -573,7 +626,11 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
       timesheetId: l.timesheetId,
       expenseId: l.expenseId,
       milestoneId: l.milestoneId,
-      personName: l.person?.name ?? (l.milestone ? 'Milestone' : 'Expense'),
+      orderChargeId: l.orderChargeId,
+      sellContractId: l.sellContractId,
+      servicePeriodStart: l.servicePeriodStart,
+      servicePeriodEnd: l.servicePeriodEnd,
+      personName: l.person?.name ?? lineNoun(l),
       hours: Number(l.hours),
       rateCents: l.rateCents,
       amountCents: l.amountCents,
@@ -593,6 +650,20 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
       invoice.invoiceLines
         .flatMap(l => (l.milestone ? [l.milestone] : []))
         .map(m => [m.id, { id: m.id, status: m.status, amountCents: m.amountCents }])
+    ),
+    // The charge on its sales order is the receipt for the firm that
+    // bills it. The firm paying reads the default check (not SAY), and a
+    // line its supplier put on the order is not that firm's agreement to
+    // it: held in a sentence until it agrees (money review, 2026-12-09).
+    charges: Object.fromEntries(
+      invoice.invoiceLines
+        .flatMap(l => (l.orderCharge ? [l.orderCharge] : []))
+        .map(c => [c.id, {
+          id: c.id, amountCents: c.amountCents, orderId: c.orderId, description: c.description,
+          notAgreedSays: opts.orderWindow === 'SAY'
+            ? null
+            : `One-time charge “${c.description}”: ${c.order.issuedTo.name} added it to this order and ${c.order.issuedBy.name} has not agreed it, so there is nothing to pay it against.`,
+        }])
     ),
     expenses: Object.fromEntries(
       invoice.invoiceLines
@@ -667,15 +738,18 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
     const ts = input.timesheets[l.timesheetId ?? '']
     return {
       lineId: l.id,
-      kind: l.timesheet ? 'HOURS' : l.milestone ? 'MILESTONE' : 'EXPENSE',
+      kind: l.timesheet ? 'HOURS' : l.milestone ? 'MILESTONE' : l.orderCharge ? 'CHARGE' : 'EXPENSE',
       personId: l.personId ?? null,
-      personName: l.person?.name ?? (l.milestone ? 'Milestone' : 'Expense'),
+      personName: l.person?.name ?? lineNoun(l),
       jobTitle: l.sellContract?.requirement?.title ?? null,
       requirementId: l.sellContract?.requirementId ?? null,
       periodStart: l.timesheet ? l.timesheet.periodStart.toISOString().slice(0, 10) : null,
       periodEnd: l.timesheet ? l.timesheet.periodEnd.toISOString().slice(0, 10) : null,
       hoursBilled: Number(l.hours),
-      hoursSigned: ts && ts.status === 'APPROVED' ? ts.approvedHours : null,
+      // Decision 198: a line billing only some of the week's days reads what was signed on them.
+      hoursSigned: ts && ts.status === 'APPROVED' && l.timesheet
+        ? signedOnLine(l as { servicePeriodStart?: Date | null; servicePeriodEnd?: Date | null }, { periodStart: l.timesheet.periodStart, periodEnd: l.timesheet.periodEnd, approvedHours: ts.approvedHours }, (from, to) => hoursOnSpan(l, { start: from, end: to, label: '' }))
+        : null,
       rateCents: l.rateCents,
       contractRateCents: ts ? ts.contractRateCents : null,
       amountCents: l.amountCents,
@@ -683,7 +757,7 @@ function matchFrom(invoice: LoadedInvoice, facts: SharedFacts, opts: MatchFor = 
       working: l.description?.includes(' · ') ? l.description.split(' · ').slice(1).join(' · ') : null,
     }
   })
-  return { ...result, lines, voidedWaiver: waivers.voided }
+  return { ...result, lines, voidedWaiver: waivers.voided, awaitingSecond: waivers.awaitingSecond }
 }
 
 // ── The payer's gate: may this invoice receipt be paid now? ───────────
@@ -742,7 +816,7 @@ export function receiptStateRefusal(inv: { number: string; status: string }): Pa
 /** The refusal the three-way check decides, or null. No database. */
 export function matchRefusal(
   number: string,
-  match: { matched: boolean; summary: string; voidedWaiver?: string | null } | null,
+  match: { matched: boolean; summary: string; voidedWaiver?: string | null; awaitingSecond?: string | null } | null,
 ): PayGate | null {
   if (!match) {
     return {
@@ -756,6 +830,7 @@ export function matchRefusal(
     says:
       `Invoice ${number} does not pass the check now: ${match.summary.replace(/[.\s]+$/, '')}. ` +
       (match.voidedWaiver ? `${match.voidedWaiver} ` : '') +
+      (match.awaitingSecond ? `${match.awaitingSecond} Recording it again would start over; a second person at a role that pays agrees to it on the invoice's page. ` : '') +
       `Fix it or record an exception with a reason on its page, then pay it.`,
   }
 }
@@ -773,7 +848,7 @@ export function matchRefusal(
  */
 export function payGate(
   inv: { number: string; status: string },
-  match: { matched: boolean; summary: string; voidedWaiver?: string | null } | null,
+  match: { matched: boolean; summary: string; voidedWaiver?: string | null; awaitingSecond?: string | null } | null,
 ): PayGate {
   return receiptStateRefusal(inv) ?? matchRefusal(inv.number, match) ?? { ok: true }
 }

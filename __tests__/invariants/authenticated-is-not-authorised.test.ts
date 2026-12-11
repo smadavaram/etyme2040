@@ -251,6 +251,12 @@ const SELF_SCOPED = [
   'me/show-on-page/route.ts',
   // Which sections of her own page show (decision 170): only her own page.
   'me/page-sections/route.ts',
+  // Her own yes or no to her public profile link (decision 211): only her own page.
+  'me/public-profile/route.ts',
+  // Her own Accept of a firm's onboarding ask and her own profile (decision 211): only her own record.
+  'me/onboarding/route.ts',
+  // Her own I-9 Section 1 and background-check consent (decision 211): only her own rows.
+  'me/onboarding/documents/route.ts',
   'me/context/route.ts',
   'me/portfolio/route.ts',
   'me/portfolio/write/route.ts',
@@ -262,6 +268,9 @@ const SELF_SCOPED = [
   // seats: whether they hold Owner or Admin at a company that is not seed
   // (lib/map-gate). It reads nobody else's record and returns no data.
   'map/gate/route.ts',
+  // The sign-in door's GET ?seats=1 (decision 161): the session's own seats
+  // and each firm's logo, for the chooser and the switcher. Only her own seats.
+  'auth/doors/route.ts',
   // The tracked link in a pack's letter (record 135). It counts a visit only
   // for the signed-in person the letter was written to, never for another
   // signed-in person or an anonymous one, and it always sends the reader on to

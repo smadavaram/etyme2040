@@ -12,6 +12,7 @@ import { refusalOf, refusedRead } from '@/lib/money/refused-read'
 import { usePageSection } from '@/components/page-section'
 import { payDesk } from '@/lib/money/pay-desk'
 import { WriteOffForm, writeOffBody } from './write-off'
+import { IconAction } from '@/components/ui/icon-action'
 
 /**
  * Accounts receivable.
@@ -80,7 +81,7 @@ const TABS: { key: Tab; label: string }[] = [
 ]
 
 export default function ArPage() {
-  const { company, loading: sessionLoading } = useSession()
+  const { company, roleName, loading: sessionLoading } = useSession()
   // The section of the reader's own menu, read off the identity the
   // sidebar is drawn from; null while unknown, and then nothing is drawn.
   const section = usePageSection('/dashboard/ar')
@@ -131,6 +132,7 @@ export default function ArPage() {
       <PageHead
         eyebrow={section}
         title="Accounts receivable (AR)"
+        actions={roleName === 'Owner' ? <IconAction icon="settings" label="Who pays each client’s fee" href="/dashboard/ar/client-fee" /> : undefined}
         subtitle={<>
           Aged from the day each bill fell due, so a client on sixty-day terms is
           not shown as late on day forty-five. A part payment is chased for the
@@ -639,8 +641,7 @@ function CreditNotes() {
           </div>
         )}
         <p className="mt-2 text-[11px] text-etyme-faint">
-          The clay ones say something about how we bill rather than about a client. A
-          quarter of them is a contract-amendment process that is not working.
+          The clay ones are about how we bill, not about a client, often a contract change process that is not working.
         </p>
       </div>
 
@@ -684,9 +685,7 @@ function Disputes({ book }: { book: any }) {
   return (
     <div className="space-y-3">
       <p className="text-[13px] text-etyme-muted">
-        Each of these was paid, deliberately, short. That is a query about something on
-        the bill — a rate, an expense line, an hour somebody did not approve — and it
-        is answered by a person. None of them are chased automatically.
+        Each was paid short on purpose: a query about a rate, an expense or an hour. A person answers; none is chased.
       </p>
       <CreditNotes />
       {book.disputes.map((d: any) => (
@@ -832,6 +831,7 @@ function OrphanReceipts({ book }: { book: any }) {
               <input
                 className="rounded border border-etyme-rule bg-etyme-surface px-2 py-1 text-[13px]"
                 placeholder="Bill number"
+                aria-label="Bill number"
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
               />
@@ -860,9 +860,7 @@ function Unapplied({ book }: { book: any }) {
     return (
       <div className="panel">
         <p className="text-[13px] text-etyme-muted">
-          Every receipt matches something owed. When one does not — money arrives beyond
-          a bill total, or the receipts and the bill header disagree — it appears
-          here. It is money we hold and cannot count, and most systems never show it.
+          Money that matches nothing owed, or receipts that disagree with the bill. We hold it and cannot count it yet.
         </p>
       </div>
     )
@@ -875,8 +873,7 @@ function Unapplied({ book }: { book: any }) {
       {book.unapplied.length > 0 && (
         <div className="space-y-3">
           <p className="text-[13px] text-etyme-muted">
-            More arrived than was asked for. Until somebody says what the excess was for,
-            it cannot be counted as revenue and cannot be set against anything.
+            More arrived than was billed. It is not revenue until somebody says what the extra was for.
           </p>
           {book.unapplied.map((u: any) => (
             <article key={u.id} className="panel">
@@ -929,11 +926,9 @@ function Unapplied({ book }: { book: any }) {
 // ── The ladder ───────────────────────────────────────────────────────
 
 const STEP_WORD: Record<string, string> = {
-  COURTESY: 'courtesy note',
   FIRST: 'first reminder',
   SECOND: 'second reminder',
-  FINAL: 'final notice',
-  ESCALATED: 'hand to a person',
+  LOCK: 'new work paused, hand to a person',
 }
 
 function Reminders({ book }: { book: any }) {
@@ -967,10 +962,7 @@ function Reminders({ book }: { book: any }) {
   return (
     <div className="space-y-4">
       <p className="max-w-[70ch] text-[13px] text-etyme-muted">
-        Four letters and then a person. One message per customer listing every bill,
-        never one message per bill — eight emails on the same morning is not eight
-        times the pressure, it is one filter rule. Past sixty days nothing automated
-        goes out at all.
+        Four letters, then a person. One message per customer lists every bill. Past sixty days nothing automated goes out.
       </p>
 
       {send.length > 0 && (

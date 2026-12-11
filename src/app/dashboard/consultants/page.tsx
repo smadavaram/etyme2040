@@ -8,6 +8,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { compact } from '@/lib/money-display'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { READ_FIELDS, READ_FIELD_LABELS, READING_BADGE, type ReadField, type ReadProposal } from '@/lib/candidate-onboarding/resume-reading'
 import { ListSurface, type Column } from '@/components/list-surface'
 import { hasPermission } from '@/lib/permissions'
 import { useSession } from '@/components/session-provider'
@@ -30,6 +31,7 @@ import { resendListingId } from '@/lib/consultant-portfolio/bench-invites'
 import { nudgeBody } from '@/lib/consultant-portfolio/forms'
 import { readJson } from '@/lib/read-response'
 import { alreadyKept } from '@/lib/consultant-portfolio/already-kept'
+import { recordFacts, currentResume, resumeUploadForm, NOT_SET } from '@/lib/consultant-portfolio/record-facts'
 import { InternalStaffSwitch } from '@/components/bench/internal-staff-switch'
 import { internalStaffSwitchShown } from '@/lib/consultant-portfolio/internal-staff-row'
 
@@ -57,6 +59,13 @@ interface Consultant {
   skills: string[]
   location: string | null
   workAuth: string | null
+  /** Her phone (decision 211); null where nobody wrote one, or before her yes on her own record. */
+  phone?: string | null
+  /** Decision 211 addition 3: the public link's badge, and its address once she said yes. */
+  publicLink?: { state: 'PUBLIC' | 'ASKED' | 'PRIVATE'; badge: string; url: string | null; canAsk?: boolean }
+  onboarding?: { state: 'NOT_ASKED' | 'ASKED' | 'ACCEPTED'; badge: string }
+  /** Decision 211: her I-9 Section 1 and background consent, after her yes to our onboarding. */
+  documents?: { i9: string; i9Done: boolean; consent: string; consentDone: boolean } | null
   availableFrom: string | null
   visibility: string
   tier: string | null
@@ -130,6 +139,8 @@ function AddConsultantModal({
     skillDraft: '',
     location: '',
     workAuth: '',
+    // Decision 211: her phone, on every record.
+    phone: '',
     // Adding somebody also asks them to join your bench — said on the
     // form, with the choice of who sees them and at what rate, rather
     // than done in silence (bench tester, 2026-10-01).
@@ -264,11 +275,12 @@ function AddConsultantModal({
               asked before anything else about them (fix list A4). */}
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-etyme-muted mb-1">Full name *</label>
+              <label htmlFor="add-name" className="block text-xs font-semibold text-etyme-muted mb-1">Full name *</label>
               {/* required says so to a screen reader; noValidate on the
                   form keeps the browser from refusing silently, so
                   problems() still runs and says the sentence. */}
               <input
+                id="add-name"
                 type="text"
                 required
                 aria-required="true"
@@ -285,11 +297,12 @@ function AddConsultantModal({
               )}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-etyme-muted mb-1">Email *</label>
+              <label htmlFor="add-email" className="block text-xs font-semibold text-etyme-muted mb-1">Email *</label>
               {/* type=email for the phone keyboard. The checking is
                   ours — see problems() — because the browser's version
                   refuses silently inside a modal. */}
               <input
+                id="add-email"
                 type="email"
                 required
                 aria-required="true"
@@ -404,15 +417,16 @@ function AddConsultantModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-etyme-muted mb-1">Work authorization</label>
+              <label htmlFor="add-work-auth" className="block text-xs font-semibold text-etyme-muted mb-1">Work authorization</label>
               <select
+                id="add-work-auth"
                 value={form.workAuth}
                 onChange={(e) => setForm({ ...form, workAuth: e.target.value })}
                 className="w-full px-3 py-2 text-sm border border-etyme-rule rounded-lg bg-white
                            focus:outline-none focus:ring-2 focus:ring-etyme-action/20 focus:border-etyme-action"
               >
                 <option value="">Select…</option>
-                <option value="US_CITIZEN">US Citizen</option>
+                <option value="US_CITIZEN">US citizen</option>
                 <option value="GC">Green Card</option>
                 <option value="H1B">H-1B</option>
                 <option value="OPT">OPT</option>
@@ -422,6 +436,25 @@ function AddConsultantModal({
                 <option value="GBP_SW">UK Skilled Worker</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="add-phone" className="block text-xs font-semibold text-etyme-muted mb-1">Phone</label>
+            <input
+              id="add-phone"
+              type="tel"
+              inputMode="tel"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              aria-invalid={!!fieldErrors.phone}
+              className={`w-full px-3 py-2 text-sm border rounded-lg
+                         focus:outline-none focus:ring-2 focus:ring-etyme-action/20 focus:border-etyme-action
+                         ${fieldErrors.phone ? 'border-etyme-attention' : 'border-etyme-rule'}`}
+              placeholder="+1 555 0100"
+            />
+            {fieldErrors.phone && (
+              <p className="mt-1 text-[12px] text-etyme-attention">{fieldErrors.phone}</p>
+            )}
           </div>
 
           <div>
@@ -593,6 +626,249 @@ interface RateProgressionData {
   }
 }
 
+/** Decision 211: the record's five lines, read the same on every record. */
+function RecordFacts({ consultant }: { consultant: Consultant }) {
+  const [resume, setResume] = useState<{ label: string; url: string } | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<{ text: string; ok: boolean } | null>(null)
+
+  const load = useCallback(() => {
+    fetch(`/api/me/resumes?personId=${encodeURIComponent(consultant.personId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => setResume(currentResume(body)))
+      .catch(() => setResume(null))
+  }, [consultant.personId])
+  useEffect(() => { load() }, [load])
+
+  async function upload(file: File) {
+    setBusy(true)
+    setSaid(null)
+    try {
+      const out = await readJson(await fetch('/api/me/resumes', { method: 'POST', body: resumeUploadForm(consultant.personId, file) }))
+      setSaid({ text: (out as { data?: { message?: string } } | null)?.data?.message ?? 'Résumé saved.', ok: true })
+      load()
+    } catch (err: any) {
+      setSaid({ text: err.message, ok: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const facts = recordFacts(consultant)
+  return (
+    <div>
+      <p className="eyebrow mb-2">Profile</p>
+      <dl className="space-y-2">
+        {facts.map((f) => (
+          <div key={f.label} className="flex items-start justify-between gap-3">
+            <dt className="text-[12px] text-etyme-muted shrink-0">{f.label}</dt>
+            <dd className="text-sm text-right min-w-0 break-words">
+              {f.value ? f.value : <span className="chip chip--passive">{NOT_SET}</span>}
+            </dd>
+          </div>
+        ))}
+        <div className="flex items-start justify-between gap-3">
+          <dt className="text-[12px] text-etyme-muted shrink-0">Résumé</dt>
+          <dd className="text-sm text-right">
+            {resume === undefined ? (
+              <span className="text-etyme-faint">…</span>
+            ) : resume ? (
+              <a href={resume.url} className="text-etyme-action-text underline">{resume.label}</a>
+            ) : (
+              <span className="chip chip--passive">{NOT_SET}</span>
+            )}
+            <label className="block mt-1 text-[12px] text-etyme-action-text cursor-pointer">
+              {busy ? 'Uploading…' : resume ? 'Upload a newer résumé' : 'Upload résumé'}
+              <input type="file" aria-label="Upload résumé" accept=".pdf,.doc,.docx,.txt" className="sr-only" disabled={busy}
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = '' }} />
+            </label>
+          </dd>
+        </div>
+      </dl>
+      {said && <p className={`mt-1 text-[12px] ${said.ok ? 'text-etyme-verified' : 'text-etyme-attention'}`}>{said.text}</p>}
+      {resume && <ResumeReadingCard consultant={consultant} />}
+    </div>
+  )
+}
+
+/**
+ * Decision 211 addition 2 item 2: read her résumé with AI, on her yes and
+ * the company's model switch. What was read is shown on a card; only the
+ * lines a person ticks are written to her profile.
+ */
+function ResumeReadingCard({ consultant }: { consultant: Consultant }) {
+  const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState<{ state: string; says: string; proposal: ReadProposal } | null>(null)
+  const [ticked, setTicked] = useState<Set<ReadField>>(new Set())
+  const [said, setSaid] = useState<{ text: string; ok: boolean } | null>(null)
+
+  async function read() {
+    setBusy(true)
+    setSaid(null)
+    try {
+      const out = (await readJson(await fetch(`/api/consultants/${consultant.id}/resume-reading`, { method: 'POST' }))) as { data: { state: string; says: string; proposal: ReadProposal } }
+      setReading(out.data)
+      setTicked(new Set(READ_FIELDS.filter((f) => out.data.proposal[f] != null)))
+    } catch (err: any) {
+      setSaid({ text: err.message, ok: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save() {
+    if (!reading) return
+    setBusy(true)
+    try {
+      const confirmed: ReadProposal = {}
+      for (const f of ticked) (confirmed as any)[f] = reading.proposal[f]
+      const out = (await readJson(await fetch(`/api/consultants/${consultant.id}/resume-reading`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmed }),
+      }))) as { data: { message: string } }
+      setSaid({ text: out.data.message, ok: true })
+      setReading(null)
+    } catch (err: any) {
+      setSaid({ text: err.message, ok: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const fields = reading ? READ_FIELDS.filter((f) => reading.proposal[f] != null) : []
+  return (
+    <div className="mt-2" data-resume-reading>
+      {!reading && (
+        <button type="button" className="text-[12px] text-etyme-action-text underline disabled:opacity-40" disabled={busy} onClick={read}>
+          {busy ? 'Reading…' : 'Read résumé with AI'}
+        </button>
+      )}
+      {reading && (
+        <div className="mt-1 rounded border border-etyme-rule bg-etyme-raised p-3" data-resume-reading-state={reading.state}>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[12px] font-medium">What was read</p>
+            <span className={`chip ${reading.state === 'READ' ? 'chip--verified' : 'chip--attention'}`}>{READING_BADGE[reading.state] ?? 'Not read'}</span>
+          </div>
+          <p className="mt-1 text-[12px] text-etyme-muted">{reading.says}</p>
+          {fields.map((f) => {
+            const v = reading.proposal[f]
+            return (
+              <label key={f} className="mt-2 flex items-start gap-2 text-[13px]">
+                <input type="checkbox" aria-label={READ_FIELD_LABELS[f]} checked={ticked.has(f)}
+                  onChange={(e) => { const n = new Set(ticked); if (e.target.checked) n.add(f); else n.delete(f); setTicked(n) }} />
+                <span><span className="text-etyme-muted">{READ_FIELD_LABELS[f]}:</span> {Array.isArray(v) ? v.join(', ') : v}</span>
+              </label>
+            )
+          })}
+          <div className="mt-2 flex gap-3">
+            {fields.length > 0 && (
+              <button type="button" className="px-3 py-1 rounded text-[12px] font-medium bg-etyme-action text-white disabled:opacity-40" disabled={busy || ticked.size === 0} onClick={save}>
+                Save to profile
+              </button>
+            )}
+            <button type="button" className="text-[12px] text-etyme-action-text underline" onClick={() => setReading(null)}>Close</button>
+          </div>
+        </div>
+      )}
+      {said && <p className={`mt-1 text-[12px] ${said.ok ? 'text-etyme-verified' : 'text-etyme-attention'}`}>{said.text}</p>}
+    </div>
+  )
+}
+
+/** Decision 211 addition 3: the public link on the record. The firm asks; only her yes turns it on. */
+function PublicLinkRow({ consultant, mayAsk }: { consultant: Consultant; mayAsk: boolean }) {
+  const [link, setLink] = useState<NonNullable<Consultant['publicLink']>>(consultant.publicLink ?? { state: 'PRIVATE', badge: 'Private', url: null })
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<{ text: string; ok: boolean } | null>(null)
+  useEffect(() => { if (consultant.publicLink) setLink(consultant.publicLink) }, [consultant.publicLink])
+
+  async function ask() {
+    setBusy(true)
+    setSaid(null)
+    try {
+      const out = (await readJson(await fetch(`/api/consultants/${consultant.id}/public-link`, { method: 'POST' }))) as { data: { state: 'ASKED'; badge: string; url: null; message: string } }
+      setLink({ state: out.data.state, badge: out.data.badge, url: null })
+      setSaid({ text: out.data.message, ok: true })
+    } catch (err: any) {
+      setSaid({ text: err.message, ok: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function copy() {
+    if (!link.url) return
+    const full = `${window.location.origin}${link.url}`
+    try { await navigator.clipboard.writeText(full); setSaid({ text: 'Link copied.', ok: true }) }
+    catch { setSaid({ text: full, ok: true }) }
+  }
+
+  const chip = link.state === 'PUBLIC' ? 'chip--verified' : link.state === 'ASKED' ? 'chip--attention' : 'chip--passive'
+  return (
+    <div data-public-link>
+      <div className="flex items-center justify-between gap-3">
+        <p className="eyebrow">Public profile link</p>
+        <span className={`chip ${chip}`} data-public-link-state={link.state}>{link.badge}</span>
+      </div>
+      {link.state === 'PUBLIC' && link.url && (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <a href={link.url} target="_blank" rel="noreferrer" className="text-sm text-etyme-action-text underline break-all">{link.url}</a>
+          <button type="button" className="text-[12px] text-etyme-action-text underline shrink-0" onClick={copy}>Copy link</button>
+        </div>
+      )}
+      {link.state === 'PRIVATE' && mayAsk && link.canAsk !== false && (
+        <button type="button" className="mt-2 text-[13px] text-etyme-action-text underline" disabled={busy} onClick={ask}>
+          {busy ? 'Asking…' : 'Ask to make public'}
+        </button>
+      )}
+      {said && <p role="status" className={`mt-1 text-[12px] ${said.ok ? 'text-etyme-verified' : 'text-etyme-attention'}`}>{said.text}</p>}
+    </div>
+  )
+}
+
+/** Decision 211 addition 2 item 1: the firm requests her onboarding; only her Accept starts her part. */
+function OnboardingRow({ consultant, mayAsk }: { consultant: Consultant; mayAsk: boolean }) {
+  const [ob, setOb] = useState(consultant.onboarding ?? { state: 'NOT_ASKED' as const, badge: 'Not started' })
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<{ text: string; ok: boolean } | null>(null)
+  useEffect(() => { if (consultant.onboarding) setOb(consultant.onboarding) }, [consultant.onboarding])
+
+  async function request() {
+    setBusy(true)
+    setSaid(null)
+    try {
+      const out = (await readJson(await fetch(`/api/consultants/${consultant.id}/onboarding`, { method: 'POST' }))) as { data: { state: 'ASKED'; badge: string; message: string } }
+      setOb({ state: out.data.state, badge: out.data.badge })
+      setSaid({ text: out.data.message, ok: true })
+    } catch (err: any) {
+      setSaid({ text: err.message, ok: false })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const chip = ob.state === 'ACCEPTED' ? 'chip--verified' : ob.state === 'ASKED' ? 'chip--attention' : 'chip--passive'
+  return (
+    <div data-onboarding>
+      <div className="flex items-center justify-between gap-3">
+        <p className="eyebrow">Onboarding</p>
+        <span className={`chip ${chip}`} data-onboarding-state={ob.state}>{ob.badge}</span>
+      </div>
+      {ob.state === 'NOT_ASKED' && mayAsk && (
+        <button type="button" className="mt-2 text-[13px] text-etyme-action-text underline" disabled={busy} onClick={request}>
+          {busy ? 'Requesting…' : 'Request onboarding'}
+        </button>
+      )}
+      {consultant.documents && (
+        <div className="mt-2 flex flex-wrap gap-2" data-her-documents>
+          <span className={`chip ${consultant.documents.i9Done ? 'chip--verified' : 'chip--attention'}`} data-doc="i9">{consultant.documents.i9}</span>
+          <span className={`chip ${consultant.documents.consentDone ? 'chip--verified' : 'chip--attention'}`} data-doc="consent">{consultant.documents.consent}</span>
+        </div>
+      )}
+      {said && <p role="status" className={`mt-1 text-[12px] ${said.ok ? 'text-etyme-verified' : 'text-etyme-attention'}`}>{said.text}</p>}
+    </div>
+  )
+}
+
 function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
   consultant: Consultant
   onClose: () => void
@@ -756,9 +1032,6 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
             {consultant.headline && (
               <p className="text-[13px] text-etyme-muted mt-0.5">{consultant.headline}</p>
             )}
-            {consultant.notes && (
-              <p className="text-[13px] text-etyme-muted mt-1">Your note: {consultant.notes}</p>
-            )}
           </div>
           <button onClick={onClose} className="text-etyme-muted hover:text-etyme-ink p-1">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -774,6 +1047,7 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
             <ProfileEditor
               consultantId={consultant.id}
               name={consultant.name}
+              phone={consultant.phone ?? null}
               keptBy={consultant.keptBy ?? 'THEM'}
               listed={consultant.listed ?? false}
               skills={consultant.own?.skills ?? consultant.skills}
@@ -784,6 +1058,12 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
               onSaved={onSaved}
             />
           )}
+
+          {/* Decision 211: the same five lines on every record, each with its value or "Not set". */}
+          <RecordFacts consultant={consultant} />
+
+          <PublicLinkRow consultant={consultant} mayAsk={mayEdit} />
+          <OnboardingRow consultant={consultant} mayAsk={mayEdit} />
 
           {/* Contact */}
           <div>
@@ -837,10 +1117,6 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
             <div>
               <p className="eyebrow mb-1">Location</p>
               <p className="text-sm">{consultant.location ?? 'Not specified'}</p>
-            </div>
-            <div>
-              <p className="eyebrow mb-1">Work auth</p>
-              <p className="text-sm">{formatWorkAuth(consultant.workAuth)}</p>
             </div>
             <div>
               <p className="eyebrow mb-1">Tier</p>
@@ -1198,7 +1474,8 @@ export default function ConsultantsPage() {
   // reads one sentence naming nobody (`openFromAddress`). A refusal is
   // already the whole page, and a failed read keeps the address for a
   // reload.
-  const openId = searchParams.get('open')
+  const openPerson = searchParams.get('person')
+  const openId = searchParams.get('open') ?? (openPerson ? (consultants.find((c) => c.personId === openPerson)?.id ?? openPerson) : null)
   const [openSays, setOpenSays] = useState<string | null>(null)
   useEffect(() => {
     if (session.loading || !firstRead || !openId) return
@@ -1421,6 +1698,17 @@ export default function ConsultantsPage() {
       sortValue: (row) => (row.standing ? STANDING_WORD[row.standing] : ''),
     },
     {
+      // Decision 211 addition 3: whether her profile has a public link.
+      key: 'publicLink',
+      label: 'Public link',
+      render: (row) => {
+        const l = row.publicLink
+        if (!l) return <span className="text-etyme-faint">—</span>
+        return <span className={`chip ${l.state === 'PUBLIC' ? 'chip--verified' : l.state === 'ASKED' ? 'chip--attention' : 'chip--passive'}`}>{l.badge}</span>
+      },
+      sortValue: (row) => row.publicLink?.badge ?? '',
+    },
+    {
       // The Owner's internal staff switch (D-004): drawn for the Owner only.
       key: 'internalStaff',
       label: '',
@@ -1510,7 +1798,7 @@ export default function ConsultantsPage() {
           )}
           <h1>{framing?.title ?? ''}</h1>
           {readerKind != null && (
-            <p>The people on your bench, kept to you or shown to your partners, with skills, availability and work authorization at a glance.</p>
+            <p>The people on your bench, kept to you or shown to your partners: skills, availability and work authorization.</p>
           )}
         </div>
         {mayAdd && (
@@ -1554,10 +1842,7 @@ export default function ConsultantsPage() {
       {!loading && onPayroll != null && onPayroll > 0 && (
         <div className="panel mb-6">
           <p className="text-body-sm text-etyme-ink">
-            {onPayroll} {onPayroll === 1 ? 'person is' : 'people are'} on your payroll and
-            {onPayroll === 1 ? ' is' : ' are'} not counted here. You need no bench listing to
-            staff your own — the employment is the consent — so they are on your payroll rather
-            than in this list.
+            {onPayroll} {onPayroll === 1 ? 'person is' : 'people are'} on your payroll, not here. Your own employees need no bench listing.
           </p>
           <Link href="/dashboard/bench" className="btn-secondary mt-3 inline-block">
             See who is on your payroll →

@@ -1,4 +1,5 @@
 import { totals, rate } from '@/lib/money-display'
+import { bookEvent } from '@/lib/money/ledger-events'
 import { reportError } from '@/lib/alerts'
 import { prisma } from '@/lib/db'
 import { daysFor } from '@/lib/contract-links'
@@ -20,6 +21,8 @@ import { daySpan, plainDate } from '@/lib/plain-date'
 import { workedOutKeys, isWorkedOut, notWorkedOutSays, payCovers, type NotWorkedOut } from '@/lib/money/payroll-worked-out'
 import { overtimeNotPaidFor, type OvertimeNotPaid } from '@/lib/money/overtime-not-paid'
 import { repostPayFor } from '@/lib/order-postings'
+import { releaseStubs, writePayPeriods, storedPeriods } from '@/lib/money/stored-pay-periods-db'
+import { periodFor as storedPeriodFor, type StubSource } from '@/lib/money/stored-pay-periods'
 import { windowBehind, daysPastWindow, weeksPastWindow, hoursIn, windowHeldSays } from '@/lib/money/outside-pay-window'
 
 /**
@@ -220,12 +223,17 @@ export async function runPayroll({ companyId, buyContractIds, period, action, ru
   // The sheets each person is paid on in this run, for the line that says
   // what was billed as overtime and not paid (lib/money/overtime-not-paid).
   const sheetsRun = new Set<string>()
+  // What this run releases, per person and line, for the stubs written
+  // once the pay is released (docs/decisions/191): never before.
+  const stubRows: StubSource[] = []
+  let releaseId = null as string | null
 
   try {
     const result = await prisma.$transaction(async (tx) => {
       const processed: Array<{
         buyContractId: string
         buyContractCandidateId: string
+        personId?: string
         personName: string
         payPeriod: { start: string; end: string; label: string } | null
         totalHours: number
@@ -576,10 +584,21 @@ export async function runPayroll({ companyId, buyContractIds, period, action, ru
           const grossPay =
             [...byRate.entries()].reduce((n, [r, h]) => n + Math.round(Math.round(h * 100) / 100 * r), 0) + premiumCents
           const totalHours = Math.round(lines.reduce((n, l) => n + l.hours, 0) * 100) / 100
+          if (payPeriod) {
+            stubRows.push({
+              buyContractId: bc.id, person: { id: cand.personId, name: cand.person.name }, payCurrency: bc.payCurrency,
+              hours: totalHours, grossCents: grossPay,
+              overtimeHours: Math.round(lines.reduce((n, l) => n + (l.overtimeHours ?? 0), 0) * 100) / 100,
+              premiumCents,
+              rates: [...byRate.entries()].map(([rateCents, h]) => ({ rateCents, hours: Math.round(h * 100) / 100 })),
+              rateCents: null,
+            })
+          }
 
           processed.push({
             buyContractId: bc.id,
             buyContractCandidateId: cand.id,
+            personId: cand.personId,
             personName: cand.person.name,
             payPeriod: payPeriod ? shown(payPeriod) : null,
             totalHours,
@@ -686,11 +705,47 @@ export async function runPayroll({ companyId, buyContractIds, period, action, ru
             } as any,
             reversible: action !== 'process',
           },
-        })
+          select: { id: true },
+        // The release's id: each release writes its own stubs (docs/decisions/191).
+        }).then((runLog) => { releaseId = runLog.id })
+        // The release in the employer's books (record 196): Accrued wages
+        // cleared. The outside payroll provider has not returned net pay or
+        // taxes, so gross goes to Payroll clearing; no tax is worked out here.
+        if (action === 'process' && releaseId) {
+          for (const p of processed) {
+            if (p.refused || !p.personId || !(p.grossPay > 0)) continue
+            await bookEvent(tx, {
+              kind: 'PAYROLL_RELEASED', releaseKey: `${releaseId}:${p.buyContractCandidateId}`,
+              employerCompanyId: companyId, personId: p.personId, amountCents: p.grossPay, currency: p.currency,
+              releasedAt: now, label: `${p.personName}${p.payPeriod ? `, ${p.payPeriod.label}` : ''}`, provider: null,
+            })
+          }
+        }
       }
 
       return processed
     })
+
+    // The pay is released: each person's stub is written now, create-only.
+    // The period is written first, as the pay file does, so a release made
+    // before any file was downloaded still has a row to stub on: without
+    // it the pay went and no stub could ever be written (review,
+    // 2026-12-08). A stub already issued stays as issued. Each release
+    // writes its own stubs, keyed by its run log (docs/decisions/191): a
+    // late week paid by a second release in the period gets its own stub,
+    // and a release that paid nothing writes none. A stub that could not
+    // be written is reported, never a failed run: the pay went.
+    let stubsWritten = 0
+    if (action === 'process' && !dryRun && askedIsOwn && asked && 'start' in asked && stubRows.length > 0 && releaseId) {
+      try {
+        const end = asked.end.toISOString().slice(0, 10)
+        const row = await writePayPeriods(companyId, end, { personId: runBy.id, name: runBy.name })
+        if (!row.ok) reportError('Writing the pay period of a released run failed:', new Error(row.message))
+        stubsWritten = (await releaseStubs({ companyId, periodStart: askedKey!, periodEnd: end, releaseId, rows: stubRows })).written
+      } catch (err) {
+        reportError('Writing the pay stubs of a released run failed:', err)
+      }
+    }
 
     const totalGross = result.reduce((s, p) => s + p.grossPay, 0)
     // Said, not added. `totalGrossPay` below is kept for the callers that
@@ -750,10 +805,17 @@ export async function runPayroll({ companyId, buyContractIds, period, action, ru
         // Weeks whose postings were restated so the premium this run paid
         // is in the books, and any that could not be, each with why.
         books,
+        // Pay stubs this release wrote; a stub already issued is never rewritten.
+        stubsWritten,
         // The pay day of the company's own period this run was for, the
         // day the Payroll row and the pay file name; null for a calendar
         // month, which has no one pay day of the company's.
         payOn: askedIsOwn && askedKey && co ? periodHolding(askedKey, co.rhythm, co.rule)?.payOn ?? null : null,
+        // Read as written where the period is written: a holiday added after
+        // it was written moves no pay day (docs/decisions/92; M7 review).
+        ...(askedIsOwn && askedKey && co
+          ? { payOn: storedPeriodFor(askedKey, await storedPeriods(companyId), co.rhythm, co.rule)?.payOn ?? null }
+          : {}),
         message:
           `Payroll ${action} complete: ${result.length} contracts, ${grossSays} gross` +
           (refused.length > 0 ? `. ${refused.length} left out, each with a reason on the row.` : '') +

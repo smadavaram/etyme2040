@@ -44,7 +44,8 @@ import { prisma as db } from '@/lib/db'
 import { day } from '@/lib/seed-days'
 import { shareOf, lastShare, type Share } from '@/lib/seed-steps'
 import { postAssertion, removeWithdrawnPostings } from '@/lib/order-postings'
-import { DEFAULT_ACCOUNTS, entryFor, onInvoice, onCreditNote, onReceipt, type Entry } from '@/lib/gl'
+import { DEFAULT_ACCOUNTS, onInvoice, onCreditNote, onReceipt, type Entry } from '@/lib/gl'
+import { acceptanceBookings, bookWrittenRows, contextsFor, type PostingLite } from '@/lib/money/acceptance-journal'
 import { alreadyOnABill, type BillOnRecord } from '@/lib/money/billed-elsewhere'
 import { expenseCurrencyFor } from '@/lib/expense-currency'
 
@@ -191,17 +192,18 @@ export type OrderToCashPart = (typeof ORDER_TO_CASH_PARTS)[number]
  * The parts cut again into shares, and how many — one step each, because
  * one function call cannot hold them whole against a distant database.
  *
- *   postings  sixteen. Each signed week goes through the product's own
+ *   postings  eighteen. Each signed week goes through the product's own
  *             `postAssertion`, about twenty queries a week, so a share is
- *             the one thing here whose cost grows with the world. Sixteen
- *             keeps a share near three hundred queries on a fresh world;
+ *             the one thing here whose cost grows with the world. Eighteen
+ *             keeps a share near three hundred queries on a fresh world,
+ *             the journal booked once a share (record 203);
  *             a world that signs more weeks raises this, and
  *             `__integration__/seed-step-size.test.ts` says when.
  *   books     four. Written in batches a share costs a few dozen queries
  *             whatever it holds; the cut keeps each share's transaction
  *             short and a share lost to a timeout small.
  */
-export const PART_SHARES: Partial<Record<OrderToCashPart, number>> = { postings: 16, books: 4 }
+export const PART_SHARES: Partial<Record<OrderToCashPart, number>> = { postings: 18, books: 4 }
 
 /** One entry the books part writes, keyed the way the journal's unique key is. */
 interface Booking {
@@ -316,19 +318,33 @@ async function bookInto(items: Booking[], accountOf: Map<string, string>): Promi
 export async function bookPostings(companyIds: readonly string[]): Promise<number> {
   const posted = await db.orderPosting.findMany({
     where: { companyId: { in: [...companyIds] } },
-    select: {
-      id: true, companyId: true, kind: true, amountCents: true, currency: true,
-      postedAt: true, says: true, source: true, projectOrderId: true, personId: true, clientCompanyId: true,
-    },
+    select: POSTING_FOR_BOOKS,
     orderBy: { id: 'asc' },
   })
   if (posted.length === 0) return 0
-  const accountOf = await chartFor([...new Set(posted.map((p) => p.companyId))])
-  return bookInto(posted.map((p): Booking => ({
-    companyId: p.companyId, source: p.source, sourceId: p.id, currency: p.currency,
-    entry: entryFor({ kind: p.kind as never, amountCents: p.amountCents, postedAt: p.postedAt, says: p.says }),
-    dims: { projectOrderId: p.projectOrderId, personId: p.personId, clientCompanyId: p.clientCompanyId },
-  })), accountOf)
+  const items = await acceptanceItems(posted)
+  const accountOf = await chartFor([...new Set(items.map((i) => i.companyId))])
+  return bookInto(items, accountOf)
+}
+
+/** What a posting row is read with to be booked (record 196). */
+const POSTING_FOR_BOOKS = {
+  id: true, companyId: true, kind: true, txAmountCents: true, txCurrency: true,
+  postedAt: true, says: true, source: true, sourceId: true, reversalOfId: true, projectOrderId: true,
+  personId: true, clientCompanyId: true, sellContractId: true, buyContractId: true,
+} as const
+
+/**
+ * The journal entries acceptances book, through the product's own rule
+ * (lib/money/acceptance-journal): delivery on the sales side, goods receipt
+ * on the PO side, in each firm's own books.
+ */
+async function acceptanceItems(rows: PostingLite[]): Promise<Booking[]> {
+  const ctx = await contextsFor(rows)
+  return rows.flatMap((r): Booking[] => acceptanceBookings(r, ctx.get(r.id)!).map((b) => ({
+    companyId: b.companyId, source: b.source, sourceId: b.sourceId, currency: b.currency, entry: b.entry,
+    dims: { projectOrderId: b.projectOrderId, personId: b.personId, clientCompanyId: b.clientCompanyId },
+  })))
 }
 
 export async function seedOrderToCash(
@@ -757,13 +773,16 @@ export async function seedOrderToCash(
       return false
     }
 
+    // Booked once for the share, not once a week (record 203's entries, in
+    // a handful of statements).
+    const toBook: PostingLite[] = []
     for (const a of share) {
       if (complete(a)) {
         out.postings += written.get(a.id)!.length
         continue
       }
       try {
-        const posted = await postAssertion(a.id, a.byId)
+        const posted = await postAssertion(a.id, a.byId, { defer: toBook })
         out.postings += (posted ?? []).filter(Boolean).length
       } catch {
         // A settled order refuses a posting, and an order with no rate for
@@ -771,6 +790,7 @@ export async function seedOrderToCash(
         // rest of the world.
       }
     }
+    await bookWrittenRows(toBook)
 
     // A signature the seed withdrew or superseded — Halcyon's acceptance
     // of Colleen Byrne's weeks when they moved to her own company's line
@@ -807,16 +827,13 @@ export async function seedOrderToCash(
     const ids = await world()
     const posted = await db.orderPosting.findMany({
       where: { companyId: { in: ids } },
-      select: {
-        id: true, companyId: true, kind: true, amountCents: true, currency: true,
-        postedAt: true, says: true, source: true, projectOrderId: true,
-        personId: true, clientCompanyId: true,
-      },
+      select: POSTING_FOR_BOOKS,
       orderBy: { id: 'asc' },
     })
     const firmsWithBooks = new Set(posted.map((p) => p.companyId))
     const booksOf = [...firmsWithBooks]
-    const accountOf = await chartFor(booksOf)
+    const accepted = await acceptanceItems(posted)
+    const accountOf = await chartFor([...new Set([...booksOf, ...accepted.map((a) => a.companyId)])])
     const book = async (items: Booking[]): Promise<void> => {
       out.journalEntries += await bookInto(items, accountOf)
     }
@@ -850,11 +867,7 @@ export async function seedOrderToCash(
     // Every entry this layer books, in the order one pass books them: the
     // postings, then the invoices, then the receipts.
     const all: Booking[] = [
-      ...posted.map((p): Booking => ({
-        companyId: p.companyId, source: p.source, sourceId: p.id, currency: p.currency,
-        entry: entryFor({ kind: p.kind as never, amountCents: p.amountCents, postedAt: p.postedAt, says: p.says }),
-        dims: { projectOrderId: p.projectOrderId, personId: p.personId, clientCompanyId: p.clientCompanyId },
-      })),
+      ...accepted,
       ...issued.flatMap((inv): Booking[] => {
         const sell = inv.invoiceLines[0]?.sellContract
         if (!sell || !firmsWithBooks.has(sell.companyId)) return []
@@ -950,6 +963,10 @@ export async function seedOrderToCash(
             where: { companyId: payerId, type: 'EMPLOYEE' },
             select: { personId: true }, orderBy: { grantedAt: 'asc' },
           }))
+        // M4: an over-bill exception counts only once a second person agrees; the seed records one where the payer has one.
+        const seconder = ap
+          ? await db.context.findFirst({ where: { companyId: payerId, type: 'EMPLOYEE', personId: { not: ap.personId } }, select: { personId: true }, orderBy: { grantedAt: 'asc' } })
+          : null
         if (ap) {
           await db.invoiceMatchOverride.create({
             data: {
@@ -960,6 +977,8 @@ export async function seedOrderToCash(
               byId: ap.personId,
               invoiceTotalCentsAtOverride: Math.round(Number(toCredit.total) * 100),
               createdAt: day(-2),
+              secondById: seconder?.personId ?? null,
+              secondAt: seconder ? day(-1) : null,
             },
           })
         }

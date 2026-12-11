@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { bookEvent, receivedFor } from '@/lib/money/ledger-events'
+import { blockFromReceived } from '@/lib/money/invoice-verification'
 import { needsVerifiedOwnerAt, gateRefusal } from '@/lib/owner-proof'
 import { checkPayeeBank } from '@/lib/money/bank-check-read'
 import { alreadyOnABill } from '@/lib/money/billed-elsewhere'
@@ -11,7 +13,7 @@ import { staffOnly } from '@/lib/seat'
 import {
   mayOpen, refusal, mayRecordSupplierInvoice, PAYABLE, NOT_THE_PAYING_DESK,
 } from '@/lib/money/desks'
-import { decimalsFor } from '@/lib/money'
+import { minorFromWhole, typedAmount } from '@/lib/money'
 import { canAttachPoToBuyContract } from '@/lib/purchase-order'
 import { exceptionQueue, CHECK_PHRASE } from '@/lib/three-way-match'
 import {
@@ -152,14 +154,14 @@ export async function POST(request: NextRequest) {
   // Accepted in whole currency, the way it reads on the supplier's
   // invoice, and stored in minor units like everything else. The exponent
   // comes from the currency.
-  const totalValue = Number(body.total)
-  if (!Number.isFinite(totalValue) || totalValue <= 0) {
+  const typedTotal = typedAmount(body.total, currency, 'An invoice is for a positive amount', false)
+  if (!typedTotal.ok) {
     return NextResponse.json(
-      { error: { code: 'VALIDATION', message: 'An invoice is for a positive amount', field: 'total' } },
+      { error: { code: 'VALIDATION', message: typedTotal.says, field: 'total' } },
       { status: 422 }
     )
   }
-  const totalCents = Math.round(totalValue * 10 ** decimalsFor(currency))
+  const totalCents = typedTotal.minor
 
   // ── Its lines, where the clerk typed them ──────────────────────────
   //
@@ -602,7 +604,11 @@ export async function POST(request: NextRequest) {
     })
   }
 
-  const bill = await prisma.vendorBill.create({
+  // The receipt and its booking are one write. The transaction client is
+  // named `prisma` inside it on purpose, so every guard above reads as
+  // standing before the one create (walk7, billed-elsewhere invariants).
+  const bill = await prisma.$transaction(async (prisma) => {
+  const row = await prisma.vendorBill.create({
     data: {
       companyId,
       vendorCompanyId,
@@ -642,6 +648,34 @@ export async function POST(request: NextRequest) {
         : {}),
     },
     select: { id: true, number: true, totalCents: true, currency: true, dueAt: true, status: true },
+  })
+  // What the supplier is owed, on the payer's books, on this transaction
+  // (M3). A receipt that fails the three-way check is held, and a held
+  // receipt is not a debt yet: it is booked when the check clears
+  // (match/override), the way a held credit note waits to be applied.
+  if (statusAfterMatch !== 'DISPUTED') {
+    await bookEvent(prisma, {
+      kind: 'RECEIPT_TYPED_IN', vendorBillId: row.id, payerCompanyId: companyId, amountCents: totalCents,
+      currency, receivedAt, receiptNumber: number, projectOrderId,
+    })
+  }
+  // Invoice verification (record 205 item 1): a difference past tolerance
+  // against what the books received blocks payment, with its reason, until
+  // a person releases it (POST /api/ap/bills/:id/release-block).
+  if (statusAfterMatch !== 'DISPUTED') {
+    const block = blockFromReceived(number, await receivedFor(prisma, row.id, companyId))
+    if (block) {
+      await prisma.vendorBill.update({ where: { id: row.id }, data: { paymentBlockReason: block, paymentBlockedAt: new Date() } })
+      // Who posted it, kept beside the block: that person never releases it.
+      await prisma.automationLog.create({
+        data: {
+          companyId, action: 'PAYMENT_BLOCKED', summary: `Payment of invoice receipt ${number} blocked by invoice verification.`,
+          reason: block, payload: { vendorBillId: row.id, postedById: caller.isService ? null : caller.person.id }, reversible: false,
+        },
+      })
+    }
+  }
+  return row
   })
 
   // A bill that did not match is a decision for the AP desk, not a row
@@ -868,7 +902,7 @@ export async function PATCH(request: NextRequest) {
   const addCents =
     paidValue == null
       ? bill.totalCents - bill.paidCents
-      : Math.round(paidValue * 10 ** decimalsFor(bill.currency))
+      : minorFromWhole(String(body.amount), bill.currency)
 
   if (!Number.isFinite(addCents) || addCents <= 0) {
     return NextResponse.json(

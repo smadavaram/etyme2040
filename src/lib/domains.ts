@@ -170,6 +170,8 @@ export const DOMAINS: Domain[] = [
       'lib/pay-model', 'lib/bench-policy', 'lib/money', 'lib/money-display',
       // What a sold team bills and earns (record 120, pods).
       'lib/money/pod-sale', 'lib/money/pod-margin',
+      // Pricing, the complete flow (decision 169): the provider's paid report, credits, and an affiliate's own earnings.
+      'app/api/billing', 'app/api/settings/billing', 'app/api/affiliate', 'app/dashboard/affiliate',
       // The generated world's rates: the pure bands and pairs the other three import, then the rows.
       'lib/seed-scale/rates',
       'lib/periods', 'lib/recurring', 'lib/cycle-generator', 'lib/cycle-kinds', 'lib/contract-cycles', 'lib/cycle-complete', 'lib/expense-billing', 'lib/commission', 'app/dashboard/payroll/commissions', 'lib/holidays',
@@ -268,7 +270,7 @@ export const DOMAINS: Domain[] = [
       // The client's side of a sold team: its deliverables and its yes (record 120, pods).
       'app/api/program/pods',
       'app/api/checks', 'app/api/why',
-      'lib/openings', 'lib/lead-reader', 'lib/requirement-quality',
+      'lib/openings', 'lib/lead-reader', 'lib/requirement-quality', 'lib/job-request-body',
       // The generated world's jobs, invitations, submissions and interviews.
       'lib/seed-scale/jobs',
       'lib/screening', 'lib/checks', 'lib/award', 'lib/first-good', 'lib/chain-top', 'lib/timesheet-flag',
@@ -311,14 +313,15 @@ export const DOMAINS: Domain[] = [
     owns: [
       // Its stations of the simulation (scripts/simulate, 2026-10-20).
       'scripts/simulate/stages/supply',
+      // Decision 211: the run-together name and skill correction.
+      'lib/corrections',
+      'lib/candidate-onboarding',
       'app/dashboard/alumni', 'app/dashboard/my-benches', 'app/dashboard/my-page',
       'app/dashboard/training', 'app/api/training',
       // The founder course's workbook (decision 171): the learner's own answers, and the portal they set up.
       'app/dashboard/founder', 'app/api/founder',
       // Training that starts, finishes or stops.
       'lib/training',
-      // Sign-in back to a LearnAI lesson (decision 168).
-      'lib/learn-return',
       // The training micro-site (record 133): its own route tree and its own routes, under the plugin switch.
       'app/learn', 'app/api/learn', 'app/api/learnai',
       // Project teams (record 120, pods): a plugin, off by default.
@@ -340,6 +343,8 @@ export const DOMAINS: Domain[] = [
       'lib/releasing-soon', 'lib/shared-consultant', 'lib/scorecard',
       'lib/benchmark', 'lib/resumes', 'lib/cv-reader', 'lib/extract',
       'lib/consultant-portfolio', 'lib/portfolio-data', 'lib/onboarding',
+      // The public profile link: the firm's ask, her yes (decision 211 addition 3).
+      'lib/public-profile-link',
       // A day as a worker reads it, split out of consultant-portfolio so a
       // browser page can print one without that module's server imports.
       'lib/plain-date',
@@ -422,9 +427,18 @@ export const DOMAINS: Domain[] = [
       // The model boundary (2026-10-13): the per-company switch and the
       // log of what left. The masking at the edge is conversation's.
       'lib/model-boundary',
+      // One login on several firms (decision 161): the branded sign-in, the
+      // chooser after it and the switcher's logos, read from one pure file.
+      'lib/one-login',
       // The skill layer and the model gateway (records 123, 125): the
       // registry, the runner, the grader and the one door for model calls.
       'lib/skills', 'lib/model-gateway',
+      // The lane-tagging bake-off (records 125, 159): dry by default, a real
+      // run only on a person's word, every call through the gateway.
+      'scripts/bakeoff',
+      // What each tenant's own work cost Etyme, read from the ledgers (record
+      // 160): the Owner's usage page, the staff totals, and their photographs.
+      'lib/usage', 'docs/screens/usage',
       // Which model each kind of call uses, the one place an id is written;
       // Ask Etyme's allowance per person and company; and whether the key
       // and the ids are ready, for health and /ready (2026-11-11).
@@ -474,6 +488,9 @@ export const DOMAINS: Domain[] = [
       'lib/staff-bootstrap', 'app/api/staff', 'docs/run-etyme-on-etyme.md',
       // The production model register to set, and the key names to fill (record 148).
       'docs/model-routing-register.md',
+      // S3 and S4 of the Dec 20 release: the staging environment and the
+      // rollback of a schema change, as scripts and the runbooks that use them.
+      'docs/runbooks', 'scripts/staging-env.sh', 'scripts/schema-rollback.sh',
       // Its screens: the program owner's page, the role-contract and rule-set
       // editors. The conversation panel on it is conversation's.
       'app/dashboard/twin',

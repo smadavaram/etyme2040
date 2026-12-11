@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/db'
 import { accessActor, recordAccess } from '@/lib/access-log'
-import { mayPayKeyedReceipt } from '@/lib/money/keyed-receipt'
+import { RUN_ITEM_SOURCE_SELECT, runItemSources, gateForRunItem } from '@/lib/money/run-item-source'
 import { runFile, type RunFile, type RunFileLine } from '@/lib/money/run-file'
 import { payToRows } from '@/lib/money/pay-to'
 
@@ -22,6 +22,8 @@ export type RunFileRead =
   | { ok: true; runId: string; file: RunFile }
   | { ok: false; status: 404 | 422; code: 'NOT_FOUND' | 'NOT_APPROVED'; says: string }
 
+import { releasedWithCheck } from '@/lib/money/payment-run-check'
+
 type Caller = Parameters<typeof accessActor>[0]
 
 export async function readRunFile(caller: Caller, companyId: string, runId: string): Promise<RunFileRead> {
@@ -29,20 +31,8 @@ export async function readRunFile(caller: Caller, companyId: string, runId: stri
     where: { id: runId },
     select: {
       id: true, companyId: true, status: true, currency: true, scheduledFor: true,
-      items: {
-        select: {
-          id: true, amountCents: true,
-          vendorBill: {
-            select: {
-              id: true, number: true, currency: true, totalCents: true, paidCents: true, dueAt: true,
-              vendorCompanyId: true,
-              vendorCompany: { select: { name: true } },
-              workOrder: { select: { number: true } },
-            },
-          },
-        },
-        orderBy: { id: 'asc' },
-      },
+      createdById: true, approvedById: true, approvedAt: true, secondCheckEventId: true,
+      items: { select: RUN_ITEM_SOURCE_SELECT, orderBy: { id: 'asc' } },
     },
   })
   if (!run || run.companyId !== companyId) {
@@ -57,12 +47,16 @@ export async function readRunFile(caller: Caller, companyId: string, runId: stri
           : `This run is ${run.status.toLowerCase()}, so there is nothing in it to send to your payment system.`,
     }
   }
+  // The file is money leaving: only a run approved by its checker with a fresh second check.
+  const released = releasedWithCheck(run)
+  if (!released.ok) return { ok: false, status: 422, code: 'NOT_APPROVED', says: released.says }
 
   // The pay-to details on record: the row each payment goes to, through
   // the one reader the payment gate reads (`payToRow` in lib/money/pay-to),
   // and only where it is checked. Never an older checked row standing in
   // for a newer default nobody checked: that line is held by the gate.
-  const vendorIds = [...new Set(run.items.map((i) => i.vendorBill.vendorCompanyId))]
+  const sources = await runItemSources(run.items)
+  const vendorIds = [...new Set(sources.map((i) => i.vendorCompanyId))]
   const rows = await payToRows(vendorIds)
   const bankOf = new Map<string, RunFileLine['bank']>()
   for (const [companyId, r] of rows) {
@@ -70,22 +64,22 @@ export async function readRunFile(caller: Caller, companyId: string, runId: stri
   }
 
   const lines: RunFileLine[] = []
-  for (const i of run.items) {
-    const b = i.vendorBill
-    const gate = await mayPayKeyedReceipt(b.id)
+  for (const b of sources) {
+    // The one gate by the line's kind: a typed-in receipt or a bill sent through Etyme.
+    const gate = await gateForRunItem(b)
     lines.push({
-      runItemId: i.id,
-      billId: b.id,
+      runItemId: b.runItemId,
+      billId: b.billId,
       number: b.number,
-      vendorName: b.vendorCompany.name,
-      orderNumber: b.workOrder?.number ?? null,
-      amountCents: i.amountCents,
+      vendorName: b.vendorName,
+      orderNumber: b.orderNumber,
+      amountCents: b.amountCents,
       owedCents: b.totalCents - b.paidCents,
       currency: b.currency,
       dueAt: b.dueAt,
       bank: bankOf.get(b.vendorCompanyId) ?? null,
       gate: gate == null
-        ? { ok: false, says: `${b.vendorCompany.name}’s invoice ${b.number} could not be read, so it is left out.` }
+        ? { ok: false, says: `${b.vendorName}’s invoice ${b.number} could not be read, so it is left out.` }
         : gate.ok ? { ok: true } : { ok: false, says: gate.says },
     })
   }
@@ -93,7 +87,7 @@ export async function readRunFile(caller: Caller, companyId: string, runId: stri
   const file = runFile(run, lines)
 
   const heldIds = new Set(file.held.map((h) => h.runItemId))
-  const inFile = [...new Set(run.items.filter((i) => !heldIds.has(i.id)).map((i) => i.vendorBill.vendorCompanyId))]
+  const inFile = [...new Set(sources.filter((i) => !heldIds.has(i.runItemId)).map((i) => i.vendorCompanyId))]
   await recordAccess(
     inFile.map((id) => ({ companyId: id })),
     {

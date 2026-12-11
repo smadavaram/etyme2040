@@ -360,6 +360,26 @@ const FREQUENCIES: Record<string, Frequency> = {
   MONTHLY: 'MONTHLY',
 }
 
+/**
+ * The billing rhythms this door reads, in the words a screen offers them.
+ * A screen that sets an order's rhythm offers these and nothing else, so it
+ * can never save a value termsFor would refuse to read.
+ */
+const RHYTHM_WORDS: Record<keyof typeof FREQUENCIES, string> = {
+  WEEKLY: 'Weekly', BIWEEKLY: 'Every other week', SEMIMONTHLY: 'Twice a month', MONTHLY: 'Monthly',
+}
+/**
+ * A bill plan: a rhythm, or ONE_TIME, a sales order billed by its one-time
+ * charges (lib/money/one-time-charge). ONE_TIME is not a rhythm: termsFor
+ * reads no frequency from it, so hours on a line under such an order keep
+ * the agreement's rhythm, and the recurring arithmetic never sees it.
+ */
+export type BillPlan = Frequency | 'ONE_TIME'
+export const RHYTHM_CHOICES: readonly (readonly [BillPlan, string])[] = [
+  ...Object.entries(FREQUENCIES).map(([key, f]) => [f, RHYTHM_WORDS[key] ?? key] as const),
+  ['ONE_TIME', 'One time'] as const,
+]
+
 const ANCHORS: Record<string, Anchor> = {
   CALENDAR: 'CALENDAR',
   CONTRACT: 'CONTRACT',
@@ -414,7 +434,7 @@ export function termsFor(side: OrderSide, line: OrderLine, agreementGiven?: Agre
   if (header) {
     // The header is asked in its own vocabulary; the buy side reads the
     // same columns and calls the answer pay.
-    if (unreadableValue(FREQUENCIES, header.billFrequency)) {
+    if (header.billFrequency !== 'ONE_TIME' && unreadableValue(FREQUENCIES, header.billFrequency)) {
       unreadable.push(`frequency "${header.billFrequency}"`)
     }
     if (unreadableValue(ANCHORS, header.billAnchor)) {
@@ -715,6 +735,23 @@ export function differenceRefusal(doc: 'order' | 'placement', diffs: TermDiffere
     `This ${doc} says ${join(diffs.map((d) => d.said))} where ${whose} says ${join(diffs.map((d) => d.agreed))}. ` +
     `Give the reason it differs, or leave those terms to the agreement.`
   )
+}
+
+/**
+ * The net days typed on an order: a whole number of days from 0 to 180, the
+ * rule an agreement's net days are read by (lib/money/agreement-record).
+ * Blank is not said, so the agreement answers. Anything else is refused in
+ * a sentence: a negative term puts a bill past due the day it is raised,
+ * and a fraction was dropped for the default without a word (review of C1,
+ * 2026-12-10). Pure.
+ */
+export function netDaysSaid(raw: unknown): { ok: true; days: number | null } | { ok: false; field: 'paymentTerms'; says: string } {
+  if (raw == null || (typeof raw === 'string' && raw.trim() === '')) return { ok: true, days: null }
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < 0 || n > 180) {
+    return { ok: false, field: 'paymentTerms', says: 'Net days are a whole number of days, from 0 to 180.' }
+  }
+  return { ok: true, days: n }
 }
 
 /** A recorded reason, or null where none was given. */

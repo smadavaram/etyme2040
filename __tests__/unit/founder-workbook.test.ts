@@ -80,18 +80,24 @@ describe('the founder workbook', () => {
     expect(r.agent).toContain('add credits or your own AI key')
   })
 
-  it('profit math on her own numbers carries the platform costs of decision 169 as honest lines', () => {
+  it('profit math on her own numbers carries the platform costs (the Tier 1 price for one seat, decision 210; flat 2% from 2026-12-08) as honest lines', () => {
     const r = profitMath({ billRate: 100, payRate: 70, hoursPerMonth: 160, contractors: 2, teamSeats: 1, creditsPerMonth: 20, freedomMonthly: 8000 })
     if ('refused' in r) throw new Error(r.refused)
-    // Revenue 32,000; pay 22,400; seat 10; 2% seller 640; credits 20.
+    // Revenue 32,000; pay 22,400; Tier 1 for one seat 49; the supplier's flat 2% on money through Etyme 640; credits 20.
     expect(r.gross).toBe(9600)
-    expect(r.lines.find((l) => l.label.startsWith('Team seats'))!.monthly).toBe(10)
+    expect(r.lines.find((l) => l.label.startsWith('Tier 1'))!.monthly).toBe(49)
     expect(r.lines.find((l) => l.label.startsWith('Etyme 2%'))!.monthly).toBe(640)
-    expect(r.net).toBe(9600 - 10 - 640 - 20)
+    expect(r.net).toBe(9600 - 49 - 640 - 20)
     expect(r.vsFreedom).toBe(r.net - 8000)
   })
 
-  it('with clients paying outside Etyme the 2% line is zero', () => {
+  it('on work Etyme brought her, the seller line is 2%', () => {
+    const r = profitMath({ billRate: 100, payRate: 70, hoursPerMonth: 160, contractors: 2, teamSeats: 1, flowOrigin: 'ORIGINATED' })
+    if ('refused' in r) throw new Error(r.refused)
+    expect(r.lines.find((l) => l.label.startsWith('Etyme 2%'))!.monthly).toBe(640)
+  })
+
+  it('with clients paying outside Etyme the flow line is zero', () => {
     const r = profitMath({ billRate: 100, payRate: 70, hoursPerMonth: 160, contractors: 1, teamSeats: 0, paidThroughEtyme: false })
     if ('refused' in r) throw new Error(r.refused)
     expect(r.lines.find((l) => l.label.startsWith('Etyme 2%'))!.monthly).toBe(0)

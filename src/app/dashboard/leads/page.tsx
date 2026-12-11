@@ -103,15 +103,14 @@ function PasteBox({ onRead }: { onRead: (summary: string) => void }) {
       <p className="eyebrow mb-2">Paste it in</p>
       <h2 className="headline-serif text-[22px] mb-1">What came in this morning</h2>
       <p className="text-[13px] text-etyme-muted mb-4 max-w-[62ch]">
-        A Dice advert, a forwarded email, or the whole lot at once separated
-        by a line of dashes. It reads each one and tells you which are the
-        same seat.
+        Paste a job advert, a forwarded email, or several split by a line of dashes. It says which are the same job.
       </p>
 
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         rows={8}
+        aria-label="Job advert or forwarded email"
         spellCheck={false}
         placeholder={`Senior Cost Accountant\nLocation: Denver, CO (Hybrid)\nRate: $62 - $68/hr C2C\nSkills: Cost accounting, General ledger\nPosted by: Harborline Tech`}
         className="w-full rounded-md border border-etyme-rule bg-etyme-raised p-3 font-mono text-[12px] leading-relaxed text-etyme-ink placeholder:text-etyme-faint focus:border-etyme-action focus:outline-none"

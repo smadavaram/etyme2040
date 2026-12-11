@@ -43,8 +43,8 @@ describe('Ask Etyme to change your site (record 167)', () => {
   })
 
   it('nothing is written before the yes: the yes sends only the proposal’s four fields to the manual save', () => {
-    const r = checkProposal({ template: 'TIMELINE_FEED', why: 'x' }, now)
-    expect(r.ok && patchFor(r.proposal)).toEqual({ template: 'TIMELINE_FEED' })
+    const r = checkProposal({ template: 'COMMUNITY', why: 'x' }, now)
+    expect(r.ok && patchFor(r.proposal)).toEqual({ template: 'COMMUNITY' })
     const lib = readFileSync('src/lib/site-settings-ai.ts', 'utf8')
     const route = readFileSync('src/app/api/settings/site-branding/ask/route.ts', 'utf8')
     for (const src of [lib, route]) expect(src).not.toMatch(/prisma\.\w+\.(update|create|upsert|delete)/)
@@ -110,6 +110,7 @@ describe('any branding and any Google font (record 164 amended, record 167)', ()
 import { aiEditsOn, AI_EDITS_OFF_SAYS } from '@/lib/site-settings-ai'
 import { routeAsModel, type RouteRow } from '@/lib/model-gateway/tenant-routes'
 import type { RegisteredModel } from '@/lib/model-gateway/register'
+import { summarizeUsage } from '@/lib/usage/tenant-usage'
 
 describe('AI edits on the firm’s own key (agency-first skins)', () => {
   const own: RouteRow = { tier: 'LOW', label: 'Own', adapter: 'fake', modelId: 'own-1', region: 'US', dpaSignedOn: '2026-11-01', keyRef: 'ETYME_TM_CO1_LOW', allowPlatformFallback: false, enabled: true }
@@ -132,12 +133,14 @@ describe('AI edits on the firm’s own key (agency-first skins)', () => {
     expect(checkBranding({ primaryColor: '#0E7490', secondaryColor: '#F59E0B' }).ok).toBe(true)
   })
 
-  it('an AI edit runs on the firm’s own key and writes a usage row on the firm’s ledger', async () => {
+  it('an AI edit runs on the firm’s own key and writes a usage row on the firm’s ledger, shown on its usage page', async () => {
     const runs: any[] = []
     const proposal = JSON.stringify({ branding: { ...NO_BRANDING, primaryColor: '#0E7490', secondaryColor: '#F59E0B' }, why: 'Warmer colors, as asked.' })
     const r = await askForSiteChange({ companyId: 'co1', personId: 'p1', request: 'warmer colors', now }, deps([own], async () => ({ text: proposal, usage: { input_tokens: 120, output_tokens: 40 } }), runs))
     expect(r.ok).toBe(true)
     expect(runs).toHaveLength(1)
     expect(runs[0]).toMatchObject({ companyId: 'co1', skillKey: 'site.edit', model: 'own-1', byTenantModel: true })
+    const usage = summarizeUsage({ month: '2026-12', runs: [{ agent: 'site.edit', skillKey: 'site.edit', model: 'own-1', inputTokens: 120, outputTokens: 40, costMicros: null }], emailsSent: 0, files: { count: 0, bytes: 0 } })
+    expect(usage.rows[0]).toMatchObject({ key: 'site.edit', label: 'Site change from a request', actions: 1 })
   })
 })

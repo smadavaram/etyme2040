@@ -5,6 +5,7 @@ import Link from 'next/link'
 import type { Route } from 'next'
 import { Field, FormMessage, SubmitButton, Textarea } from '@/components/ui/form'
 import { activateBody } from './activate-body'
+import { StartFactsPanel } from './start-facts-panel'
 import { viewBefore, viewAfterRefusal, startedSays, startedKey, keptStarted, type PanelView, type StartPreflight } from './activate-view'
 import { keepRefusal, keptRefusal, refusalKey } from '@/lib/award/start-refusal'
 
@@ -24,6 +25,8 @@ export function ActivatePanel({ contractId, onDone }: { contractId: string; onDo
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  // Read the start again after a start fact is saved (decision 207).
+  const [round, setRound] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -49,7 +52,7 @@ export function ActivatePanel({ contractId, onDone }: { contractId: string; onDo
       }
     })()
     return () => { live = false }
-  }, [contractId])
+  }, [contractId, round])
 
   // A refusal is always a sentence on the screen, never a silent revert,
   // and it is kept for a minute across a reload.
@@ -96,7 +99,16 @@ export function ActivatePanel({ contractId, onDone }: { contractId: string; onDo
   if (done) return <FormMessage tone="ok">{done}</FormMessage>
   if (!view.button && !view.says) return null
   // Who starts this placement, said to a seat that does not, and no button.
-  if (!view.button) return <p className="card mt-3 text-[13px] leading-relaxed text-etyme-muted">{view.says}</p>
+  // A seat that records the I-9 (HR) is drawn the start-fact forms beside that sentence (decision 207).
+  if (!view.button) {
+    if (!view.forms || view.forms.length === 0) return <p className="card mt-3 text-[13px] leading-relaxed text-etyme-muted">{view.says}</p>
+    return (
+      <div className="card mt-3 space-y-3">
+        <p className="text-[13px] leading-relaxed text-etyme-muted">{view.says}</p>
+        <StartFactsPanel contractId={contractId} forms={view.forms} onSaved={() => setRound((r) => r + 1)} />
+      </div>
+    )
+  }
 
   return (
     <div className="card mt-3 space-y-3">
@@ -105,6 +117,9 @@ export function ActivatePanel({ contractId, onDone }: { contractId: string; onDo
       )}
       {view.door && (
         <Link href={view.door.href as Route} className="block text-[13px] text-etyme-action hover:underline">{view.door.says}</Link>
+      )}
+      {view.forms && view.forms.length > 0 && (
+        <StartFactsPanel contractId={contractId} forms={view.forms} onSaved={() => setRound((r) => r + 1)} />
       )}
       {view.box && (
         <Field label="Why start anyway" help="Recorded with your name on the start.">

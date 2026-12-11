@@ -7,7 +7,7 @@ import {
 } from '@/lib/training/grading'
 import { mergeProgress, EMPTY_PROGRESS } from '@/lib/training/learn-progress'
 import { badgesEarned } from '@/lib/training/progress/badges'
-import { learnReturnPath } from '@/lib/learn-return'
+import { learnReturnPath } from '@/lib/one-login'
 
 const src = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
 const nonit = trackOf('non-it')!

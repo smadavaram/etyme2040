@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { afterSignInHref } from '@/lib/learn-return'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { signIn, getSession } from 'next-auth/react'
@@ -16,6 +15,8 @@ import {
 } from '@/lib/login-doors'
 import { AccountButtons, AccountDoorButton, useKnownDoors } from '../account-doors'
 import { useSwitchAccount } from '../another-account'
+import { afterSignInHref, tenantFromLink, type DoorBrand } from '@/lib/one-login'
+import { FirmMark } from '@/components/shell/firm-mark'
 
 /**
  * Signing in: the account buttons first, then the email (founder,
@@ -58,7 +59,6 @@ export default function LoginPage() {
   const [signedIn, setSignedIn] = useState<string | null | undefined>(undefined)
   // A Microsoft, Google or LinkedIn sign-in that came back refused says why.
   const [sentBack, setSentBack] = useState<string | null>(null)
-  const [next, setNext] = useState<string | null>(null)
   const [retry, setRetry] = useState<Retry | null>(null)
   const [another, setAnother] = useState(false)
   const [devEmail, setDevEmail] = useState<string | null>(null)
@@ -66,6 +66,12 @@ export default function LoginPage() {
   const [directory, setDirectory] = useState<Directory | null>(null)
   const available = useKnownDoors()
   const switching = useSwitchAccount()
+  // The firm whose own address sent her here, and its look (decision 161,
+  // Amendment 1). Look only: the same for every address typed.
+  const [from, setFrom] = useState<string | null>(null)
+  // A LearnAI lesson she was sent here from (decision 168): back there after sign-in.
+  const [next, setNext] = useState<string | null>(null)
+  const [brand, setBrand] = useState<DoorBrand | null>(null)
 
   const [email, setEmail] = useState('')
   // Null on the first screen; the doors for the address once asked.
@@ -89,8 +95,15 @@ export default function LoginPage() {
     if (didNotFinish(code) && kept) setRetry(kept)
     setSentBack(signInRefusal(code))
     setAnother(params.get('another') === '1')
-    // A LearnAI lesson she was sent here from (decision 168): back there after sign-in.
+    const firm = tenantFromLink(params.get('from'))
+    setFrom(firm)
     setNext(params.get('next'))
+    if (firm) {
+      fetch(`/api/auth/doors?from=${encodeURIComponent(firm)}`)
+        .then((r) => r.json())
+        .then((b) => setBrand(b?.data?.brand ?? null))
+        .catch(() => setBrand(null))
+    }
     // The address a link carried fills the box, and nothing else happens.
     const typed = (didNotFinish(code) && kept?.email) || emailFromLink(params.get('email'))
     if (typed) setEmail(typed)
@@ -162,7 +175,7 @@ export default function LoginPage() {
     setBusy(false)
     if (res?.ok && !res.error) {
       rememberDoor('password')
-      router.push(afterSignInHref(next) as any)
+      router.push(afterSignInHref(from, next) as any)
       return
     }
     const said = res?.error ?? 'That email and password do not match.'
@@ -204,7 +217,7 @@ export default function LoginPage() {
     /* Already signed in: one filled button, and /setup decides the seat. */
     screen = (
       <div data-signed-in className="space-y-3">
-        <a href={afterSignInHref(next)} aria-label={`${CONTINUE} as ${signedIn}`} className={`${doorButton} block text-center`}>
+        <a href={afterSignInHref(from, next)} aria-label={`${CONTINUE} as ${signedIn}`} className={`${doorButton} block text-center`}>
           <span className="block">{CONTINUE}</span>
           <span className="block text-xs font-normal text-white/80 [overflow-wrap:anywhere]">{signedIn}</span>
         </a>
@@ -258,7 +271,7 @@ export default function LoginPage() {
         ) : (
           <div className="space-y-3">
             {buttonsOnly.map((d, i) => (
-              <AccountDoorButton key={d} door={d} callbackUrl={afterSignInHref(next)} email={email.trim()} autoFocus={i === 0} />
+              <AccountDoorButton key={d} door={d} callbackUrl={afterSignInHref(from, next)} email={email.trim()} autoFocus={i === 0} />
             ))}
           </div>
         )}
@@ -279,7 +292,7 @@ export default function LoginPage() {
             </Link>
           </div>
         )}
-        <AccountButtons available={available} callbackUrl={afterSignInHref(next)} email={email.trim()} retry={retried} />
+        <AccountButtons available={available} callbackUrl={afterSignInHref(from, next)} email={email.trim()} retry={retried} />
         {/* While the list of providers is not known, nothing above the email is drawn, and no divider either. */}
         <AccountDividerWhen available={available} />
         <form className="space-y-3" onSubmit={askDoors} noValidate>
@@ -300,6 +313,12 @@ export default function LoginPage() {
 
   return (
     <DoorFrame>
+      {brand && (
+        <div data-door-brand className="flex items-center gap-3 mb-5">
+          <FirmMark name={brand.name} logoUrl={brand.logoUrl} size={40} />
+          <span className="text-base font-semibold text-etyme-ink [overflow-wrap:anywhere]">{brand.name}</span>
+        </div>
+      )}
       <h1 className={`${doorHeading} mb-1`}>{signedIn ? WELCOME_BACK : SIGN_IN_HEADING}</h1>
 
       {/* Nothing but the heading until the session read answers, so no form flashes. */}

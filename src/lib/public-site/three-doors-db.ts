@@ -3,6 +3,7 @@
  * hands the pure rules in `./three-doors` what they need. Nothing here
  * writes, and nothing reads a firm below the one a client pays.
  */
+import { issuedInForce, publicCertifications, publicProfileOf, type PublicCertification } from '@/lib/public-profile-link'
 import { prisma } from '@/lib/db'
 import { isOn } from '@/lib/plugins'
 import { pageIsLive, type Portfolio } from '@/lib/consultant-portfolio'
@@ -75,6 +76,10 @@ export type Resume = {
   shown: ResumeSection[]
   /** Courses she finished with every project confirmed by a person (decision 168). */
   completions: { title: string }[]
+  /** Decision 211 addition 3: education lines and certification titles, never the résumé quote or the file. */
+  education: string[]
+  /** Each with "Verified" or "Self-reported" (Pax's ruling 2). */
+  certifications: PublicCertification[]
 }
 
 /** A worker's own page with only the sections she turned on. Null when the page is off. */
@@ -84,6 +89,8 @@ export async function resumeOf(slug: string): Promise<Resume | null> {
     select: {
       slug: true, pageLiveAt: true, personId: true, photoUrl: true,
       showSkillsAt: true, showCompletionsAt: true, showPlacementsAt: true,
+      showEducationAt: true, showCertificationsAt: true, education: true, certifications: true,
+      person: { select: { name: true } },
     },
   })
   if (!profile || !pageIsLive(profile)) return null
@@ -103,7 +110,19 @@ export async function resumeOf(slug: string): Promise<Resume | null> {
   const completions = enrollments
     .filter((e) => e.trackKey && ok.includes(e.trackKey))
     .map((e) => ({ title: e.course.title }))
-  return { slug: profile.slug!, photoUrl: profile.photoUrl, portfolio, shown: sectionsShown(profile), completions }
+  const certs = await prisma.certification.findMany({ where: { enrollment: { personId: profile.personId } }, select: { title: true, expiresAt: true } })
+  // An allow-list (`publicProfileOf`): nothing else on her record reaches this page.
+  const pub = publicProfileOf({
+    name: profile.person.name,
+    headline: portfolio.headline,
+    skills: [],
+    education: profile.education,
+    certifications: publicCertifications({ issued: issuedInForce(certs, new Date()), typedByHer: profile.certifications }),
+  })
+  return {
+    slug: profile.slug!, photoUrl: profile.photoUrl, portfolio, shown: sectionsShown(profile), completions,
+    education: pub.education, certifications: pub.certifications,
+  }
 }
 
 /**

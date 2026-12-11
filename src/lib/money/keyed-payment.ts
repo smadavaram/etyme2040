@@ -1,4 +1,6 @@
+import type { PaymentPath } from '@/lib/gl'
 import type { Prisma } from '@prisma/client'
+import { bookEvent } from '@/lib/money/ledger-events'
 import { decimalsFor } from '@/lib/money'
 import { amount } from '@/lib/money-display'
 import { suppliersBillFor, type PaidFacts } from '@/lib/money/paid-notice'
@@ -56,6 +58,10 @@ export interface KeyedPaymentInput {
   etymeReference: string | null
   /** The run the payment went in. Null for a receipt paid on its own. */
   runId: string | null
+  /** The run line paid, where it went in a run: its entry is keyed on the line (M3). */
+  runItemId?: string | null
+  /** How the run's money leaves (record 203 row 2). Etyme's file posts via 1210; the client's own system posts no cash. */
+  path?: PaymentPath
   /** How it was paid. A run's payment is PAYMENT_RUN. */
   method?: string | null
   appliedById: string
@@ -140,6 +146,20 @@ export async function recordKeyedPayment(tx: Tx, p: KeyedPaymentInput): Promise<
     },
     select: { id: true },
   })
+
+  // Cash out on the payer's books, on this transaction (M3): a run line
+  // under PAYMENT_RUN, keyed on the line; a receipt paid on its own under
+  // PAYMENT. One entry either way, so cash leaves the books once.
+  const bill = await tx.vendorBill.findUnique({ where: { id: p.billId }, select: { projectOrderId: true } })
+  await bookEvent(tx, p.runItemId
+    ? { kind: 'RUN_LINE_PAID', runItemId: p.runItemId, payerCompanyId: p.payerCompanyId, amountCents: p.amountCents, currency: p.currency, paidAt: p.paidAt, receiptNumber: p.number, projectOrderId: bill?.projectOrderId ?? null, path: p.path ?? 'ETYME_FILE' }
+    : { kind: 'RECEIPT_PAID', paymentId: payment.id, payerCompanyId: p.payerCompanyId, amountCents: p.amountCents, currency: p.currency, paidAt: p.paidAt, receiptNumber: p.number, projectOrderId: bill?.projectOrderId ?? null })
+
+  // The confirmation read back from the bank clears 1210 into cash, line by
+  // line (record 205 item 2). The client's own system posts no cash at all.
+  if (p.runItemId && (p.path ?? 'ETYME_FILE') === 'ETYME_FILE') {
+    await bookEvent(tx, { kind: 'BANK_CONFIRMED', confirmationKey: p.runItemId, companyId: p.payerCompanyId, amountCents: p.amountCents, currency: p.currency, confirmedAt: p.paidAt, ref: `invoice receipt ${p.number}` })
+  }
 
   await tx.automationLog.create({
     data: {

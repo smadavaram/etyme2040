@@ -9,11 +9,11 @@ import { directoryCourses, filterCourses, lessonCount } from '@/lib/public-site/
 import { LearnDirectory } from '@/lib/public-site/learn-directory-view'
 import { ReviewList } from '@/lib/public-site/learn-reviews'
 import { OFFER_LINE } from '@/lib/public-site/course-door-page'
-import { lessonSignInHref } from '@/lib/learn-return'
+import { lessonSignInHref } from '@/lib/one-login'
 
 const cards = directoryCourses(course(), FOUNDER_TRACK)
 const hrefs = (signedIn: boolean) => Object.fromEntries(cards.flatMap((c) => (c.paths.length ? c.paths : [{ key: c.key, startPath: c.startPath }])
-  .map((p) => [p.key, signedIn ? p.startPath : lessonSignInHref(p.startPath)])))
+  .map((p) => [p.key, signedIn ? p.startPath : lessonSignInHref('tapin', p.startPath)])))
 const draw = (signedIn: boolean) => renderToStaticMarkup(createElement(LearnDirectory, { courses: cards, startHref: hrefs(signedIn), signedIn, offerLine: OFFER_LINE }))
 // The prototype's made-up shelf: none of its example trainings, creators or figures may ship.
 const EXAMPLES = /Build Your First AI Agent|AI for Recruiters|Prompts That Work|Timesheets on Autopilot|Maya Okafor|Daniel Reyes|Top creators|Create a training|★|learners this month|\$49|\$29/
@@ -61,7 +61,7 @@ describe('gate 3: scenarios', () => {
   it('scenario 2 — a signed-out visitor who presses Start goes to sign-in and is sent back to that course', () => {
     const html = draw(false)
     for (const c of cards) for (const p of c.paths.length ? c.paths : [{ key: c.key, startPath: c.startPath }]) {
-      expect(html).toContain(`href="${lessonSignInHref(p.startPath).replace(/&/g, '&amp;')}"`)
+      expect(html).toContain(`href="${lessonSignInHref('tapin', p.startPath).replace(/&/g, '&amp;')}"`)
       expect(p.startPath).toMatch(/^\/learn\/tapin\//)
     }
     expect(html).toContain('Starting a course needs sign-in.')

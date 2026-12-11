@@ -5,7 +5,7 @@ import { evaluateTryIt, checkExercise, type TryResult } from '@/lib/training/cou
 import type { LessonVideoView } from '@/lib/training/video'
 import { percentDone, lessonDone, lessonsDone, partsOf, DONE_RULE, type LessonPart } from '@/lib/training/learn-progress'
 import { useProgress } from './use-progress'
-import { lessonSignInHref } from '@/lib/learn-return'
+import { lessonSignInHref } from '@/lib/one-login'
 import { useSubmissions } from './use-submissions'
 import { ProjectForm } from './project-form'
 import { trackFinished, projectPassed, PASS_MARK } from '@/lib/training/grading'
@@ -81,7 +81,7 @@ export function LessonShell({ tenant, firm, version, track, lessonKey, video = n
       </aside>
       <article className="min-w-0">
         {/* A free course is open signed out; nothing is saved until she signs in (Sharath, 2026-12-07). */}
-        {ready && !signedIn && <p className="learn-prose mb-3 text-etyme-muted" role="status" data-not-saved="">{NOT_SAVED.line} <a className="underline font-semibold" href={lessonSignInHref(href(lessonKey))}>{NOT_SAVED.link}</a></p>}
+        {ready && !signedIn && <p className="learn-prose mb-3 text-etyme-muted" role="status" data-not-saved="">{NOT_SAVED.line} <a className="underline font-semibold" href={lessonSignInHref(tenant, href(lessonKey))}>{NOT_SAVED.link}</a></p>}
         {offer !== null && (
           <div className="learn-prose mb-3" role="status" data-keep-offer="">
             <p>Keep the {offer} {offer === 1 ? 'lesson' : 'lessons'} you just did?</p>
@@ -214,7 +214,7 @@ function StepPage({ step, track, progress, complete, href, Nav, tenant, firm, si
         <h2 className="text-lg font-semibold mt-6 mb-2">Steps</h2>
         <p className="learn-prose mb-2" data-project="honest">{signedIn ? PROJECT_HONEST.signedIn : PROJECT_HONEST.visitor}</p>
         {/* Signed out, the steps still show; submitting needs sign-in (Sharath, 2026-12-07), and the link returns here. */}
-        {!signedIn && <p className="learn-prose" data-project="sign-in"><a className="underline font-semibold" href={lessonSignInHref(href(step.key))}>Sign in to submit your project</a></p>}
+        {!signedIn && <p className="learn-prose" data-project="sign-in"><a className="underline font-semibold" href={lessonSignInHref(tenant, href(step.key))}>Sign in to submit your project</a></p>}
         {submissions.loaded || !signedIn
           ? <ProjectForm key={submissions.of(lv.project.key)?.status ?? 'none'} tenant={tenant} track={track} level={lv} done={progress.done} sub={submissions.of(lv.project.key)} onSaved={submissions.reload} />
           : <p className="text-etyme-muted">Loading your project…</p>}

@@ -1,51 +1,72 @@
-# Etyme
 
-**The system of record for contingent workers — the layer between a
-company and every staffing supplier it uses.**
+# **ETyme** #
+### Ruby version ###
+     * 2.6.5         #### 2.4.2
 
-The span is requisition → suppliers → submissions → screening →
-interviews → onboarding → timesheets → invoices → compliance. Naming one
-station makes the whole product read as that station, so it names all of
-them.
+###  Rails version ###
+     * 5.2.4.5      #### 5.1.2
 
-The sharpest thing in it is tenure: a contractor's time on site
-aggregated across every supplier. No vendor can compute it — they cannot
-see the other eleven. No client can obtain it by asking, because each
-vendor reports only their own. It exists exactly once, in the middle.
+###  Configuration ###
+     Super Admin: ActiveAdmin
+     Authentication: Devise
+     Database: postgresql
+     Markup Language: HAML
 
-Read `CLAUDE.md` before changing anything. It carries the positioning,
-the ratified decisions, the invariants the database enforces, and how
-work here is verified.
+###  Database ###
+     * postgresql
 
-## Stack
+###  Development Environment Setup ###
+Copy config/database.yml.example to config/database.yml file. Make necessary changes if required to setup your local environment. Create database, run the migrations and load seed data, then start rails server, with following commands:
 
-Next.js 14 (App Router) · TypeScript · Prisma · Postgres · NextAuth ·
-Vitest · Tailwind.
+    $> rails db:create && rails db:migrate && rails db:seed
+    $> rails s
 
-## Running it
+Open application in browser ```http://lvh.me:3000``` and login as a company.
 
-```bash
-npm install
-cp .env.example .env.local     # DATABASE_URL and NEXTAUTH_SECRET at minimum
-npx prisma db push
-npx prisma db seed
-npm run dev
-```
+**Test Company User:**``
 
-## Checking it
+    User: hradmin@tecwyn.example
+    Pass: testing1234
 
-```bash
-npm test          # the whole suite
-npm run typecheck
-npm run build
-```
+### **Deployment Instructions** ###
 
-Tests are named as English sentences on purpose — a non-technical reader
-should be able to read the test names and tell whether the right thing
-was built.
+***Staging ENV.***
 
-## What is not here
+1- Create a PR of your branch with production branch 'deploy-staging'
 
-The 2017 Rails application. Its business rules were read, written up in
-`LEGACY_RULES.md`, and reimplemented; the code itself lives in the old
-repository and nothing here depends on it.
+2- Merge your PR.
+
+3- We use capistrano script for AWS deployments.
+
+4- Checkout locally in branch deploy-staging.
+
+5- Check the capistrano config present in deploy.rb and 'config/deploy/staging.rb'
+
+6- Either use your ssh keys or pem files for authentication.
+
+7- Once everything looks okay, check the deployment steps using command - $cap staging deploy --dry-run
+
+8- After verification in step 7 run actual command to deploy the code $ cap staging deploy
+
+9- IP Address of Staging - 3.128.51.36
+
+
+***Production ENV.***
+
+1- Create a PR of your branch with production branch 'deploy-prod'
+
+2- Merge your PR.
+
+3- We use capistrano script for AWS deployments.
+
+4- Checkout locally in branch deploy-prod.
+
+5- Check the capistrano config present in deploy.rb and 'config/deploy/production.rb'
+
+6- Either use your ssh keys or pem files for authentication.
+
+7- Once everything looks okay, check the deployment steps using command -  *cap production deploy --dry-run*
+
+8- After verification in step 7 run actual command to deploy the code - *cap production deploy*
+
+9- IP Address of Staging - 3.135.117.131

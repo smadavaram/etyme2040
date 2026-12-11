@@ -40,7 +40,7 @@
  */
 
 import { prisma } from '@/lib/db'
-import { decimalsFor } from '@/lib/money'
+import { minorFromWhole } from '@/lib/money'
 import { priceByDay, ratePeriods, type RatePeriod } from '@/lib/contract-rate'
 import { payersBook } from '@/lib/money/payers-acceptance-read'
 import { notAcceptedSays, weekWord } from '@/lib/money/payers-acceptance'
@@ -114,6 +114,8 @@ export interface KeyedCheck {
   duplicate: { number: string; says: string } | null
   /** An exception recorded for a different total, and so no longer standing — the sentence. */
   voidedWaiver: string | null
+  /** An over-bill exception recorded and still waiting for a second person — the sentence. */
+  awaitingSecond?: string | null
   /**
    * The period the receipt covers: the one typed in, else the span of
    * what its lines bill. Null on a total with no period.
@@ -282,6 +284,7 @@ export async function checkKeyedReceipt(r: KeyedReceipt, then: 'record' | 'pay')
   return {
     match, notAccepted, hard, workOrderId, duplicate,
     voidedWaiver: waivers.voided,
+    awaitingSecond: waivers.awaitingSecond,
     period: r.periodStart && r.periodEnd ? { start: r.periodStart, end: r.periodEnd } : null,
   }
 }
@@ -332,7 +335,7 @@ async function orderFacts(
     id: order.id,
     number: order.number,
     status: order.status,
-    amountCents: Math.round(parseFloat(order.amount.toString()) * 10 ** decimalsFor(order.currency)),
+    amountCents: minorFromWhole(order.amount, order.currency),
     consumedCents: drawn.cents,
     startDate: order.startDate,
     endDate: order.endDate,
@@ -714,7 +717,7 @@ async function checkLines(
     for (const l of expenseLines) {
       const e = byId.get(l.expenseId!)
       if (!e) { refuse(l, `${n(l)} names an expense that is not on the record.`); continue }
-      const cents = Math.round(parseFloat(e.total.toString()) * 10 ** decimalsFor(currency))
+      const cents = minorFromWhole(e.total, currency)
       const what = `${e.person?.name ?? 'Somebody'}’s ${e.category.toLowerCase()} expense of ${plain(e.periodStart)}`
       personOf.set(l.id, e.person?.name ?? 'Expense')
       linePeople[l.id] = e.personId
@@ -884,12 +887,12 @@ async function checkLines(
     receiptSays: says,
   })
 
-  return { match, notAccepted, hard, workOrderId: ctx.workOrderId, duplicate, voidedWaiver: ctx.waivers.voided, period, linePeople }
+  return { match, notAccepted, hard, workOrderId: ctx.workOrderId, duplicate, voidedWaiver: ctx.waivers.voided, awaitingSecond: ctx.waivers.awaitingSecond, period, linePeople }
 }
 
 // ── The payer's gate on a typed-in receipt ────────────────────────────
 
-export type KeyedRefusalCode = 'INVALID_STATE' | 'MATCH_FAILED' | 'NOT_CHECKED' | 'BANK_NOT_CHECKED'
+export type KeyedRefusalCode = 'INVALID_STATE' | 'MATCH_FAILED' | 'NOT_CHECKED' | 'BANK_NOT_CHECKED' | 'PAYMENT_BLOCKED'
 
 export type KeyedGate =
   | { ok: true }
@@ -911,7 +914,10 @@ export type KeyedGate =
  */
 /** The refusal the receipt's own state decides, or null. No database. */
 export function keyedStateRefusal(
-  bill: { number: string; status: string; totalCents: number; paidCents: number },
+  bill: {
+    number: string; status: string; totalCents: number; paidCents: number
+    paymentBlockReason?: string | null; paymentBlockReleasedAt?: Date | null
+  },
   vendorName: string,
 ): KeyedGate | null {
   if (bill.status === 'CANCELLED') {
@@ -920,13 +926,18 @@ export function keyedStateRefusal(
   if (bill.status === 'PAID' || bill.totalCents - bill.paidCents <= 0) {
     return { ok: false, code: 'INVALID_STATE', says: `${vendorName}’s invoice ${bill.number} is already paid in full.` }
   }
+  // A payment block (record 205 item 1) stops every way of paying, as an
+  // ERP's does: the row, the run and the twin, until a person releases it.
+  if (bill.paymentBlockReason && !bill.paymentBlockReleasedAt) {
+    return { ok: false, code: 'PAYMENT_BLOCKED', says: `${bill.paymentBlockReason} Release the block first, then pay.` }
+  }
   return null
 }
 
 export function keyedPayGate(
   bill: { number: string; status: string; totalCents: number; paidCents: number; currency: string },
   vendorName: string,
-  check: Pick<KeyedCheck, 'match' | 'hard'> & { voidedWaiver?: string | null } | null,
+  check: Pick<KeyedCheck, 'match' | 'hard'> & { voidedWaiver?: string | null; awaitingSecond?: string | null } | null,
 ): KeyedGate {
   const byState = keyedStateRefusal(bill, vendorName)
   if (byState) return byState
@@ -949,7 +960,9 @@ export function keyedPayGate(
     says:
       `${vendorName}’s invoice ${bill.number} for ${amount(bill.totalCents, bill.currency)} does not pass the check now: ` +
       `${first.reason.replace(/[.\s]+$/, '')}. ` +
-      (waivable
+      (waivable && check.awaitingSecond
+        ? `${check.awaitingSecond} Recording it again would start over; a second person at a role that pays agrees to it on Payables.`
+        : waivable
         ? `${check.voidedWaiver ? `${check.voidedWaiver} ` : ''}Record an exception with a reason on it if the difference should be paid, or ask ${vendorName} for a corrected invoice.`
         : `Nobody can wave this through.`),
   }
@@ -981,7 +994,7 @@ export interface KeyedBankHold {
 export async function keyedPayGateNow(
   bill: { number: string; status: string; totalCents: number; paidCents: number; currency: string; companyId: string; vendorCompanyId: string },
   vendorName: string,
-  check: Pick<KeyedCheck, 'match' | 'hard'> & { voidedWaiver?: string | null } | null,
+  check: Pick<KeyedCheck, 'match' | 'hard'> & { voidedWaiver?: string | null; awaitingSecond?: string | null } | null,
   viewerId: string | null,
 ): Promise<KeyedGate & { bank?: KeyedBankHold }> {
   const gate = keyedPayGate(bill, vendorName, check)
@@ -1001,7 +1014,7 @@ export async function keyedPayGateNow(
 export const KEYED_SELECT = {
   id: true, companyId: true, vendorCompanyId: true, number: true, buyContractId: true, workOrderId: true,
   periodStart: true, periodEnd: true, currency: true, totalCents: true, paidCents: true, status: true,
-  receivedAt: true, createdAt: true,
+  receivedAt: true, createdAt: true, paymentBlockReason: true, paymentBlockReleasedAt: true,
   vendorCompany: { select: { name: true } },
   lines: {
     select: {
@@ -1011,7 +1024,10 @@ export const KEYED_SELECT = {
     orderBy: { createdAt: 'asc' },
   },
   matchOverrides: {
-    select: { code: true, reason: true, createdAt: true, totalCentsAtOverride: true, by: { select: { name: true } } },
+    select: {
+      code: true, reason: true, createdAt: true, totalCentsAtOverride: true, by: { select: { name: true } },
+      byId: true, secondById: true, secondBy: { select: { name: true } },
+    },
   },
 } as const
 
@@ -1047,7 +1063,10 @@ export function asKeyed(b: {
     id: string; timesheetId: string | null; expenseId: string | null; milestoneId: string | null; personId: string | null
     hours: { toString(): string } | null; rateCents: number | null; amountCents: number
   }[]
-  matchOverrides?: { code: string; reason: string; createdAt: Date; totalCentsAtOverride: number; by: { name: string } }[]
+  matchOverrides?: {
+    code: string; reason: string; createdAt: Date; totalCentsAtOverride: number; by: { name: string }
+    byId?: string; secondById?: string | null; secondBy?: { name: string } | null
+  }[]
 }): KeyedReceipt {
   return {
     id: b.id,
@@ -1075,6 +1094,10 @@ export function asKeyed(b: {
     })),
     waivers: (b.matchOverrides ?? []).map((o) => ({
       code: o.code, reason: o.reason, byName: o.by.name, at: o.createdAt, totalCentsAtOverride: o.totalCentsAtOverride,
+      // No byId selected means nothing is known about a second: left undefined, it waits (fail closed).
+      second: o.byId !== undefined
+        ? { byId: o.byId, secondById: o.secondById ?? null, secondByName: o.secondBy?.name ?? null }
+        : undefined,
     })),
   }
 }

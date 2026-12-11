@@ -22,8 +22,6 @@ import { WeekPanel } from '@/components/settings/week-panel'
 import { PayrollPanel, goToFirstPayDay } from '@/components/settings/payroll-panel'
 import { AskEtymePanel } from '@/components/settings/ask-etyme-panel'
 import { HomePagePanel } from '@/components/settings/home-page-panel'
-import { PluginsPanel } from '@/components/settings/plugins-panel'
-import { PlanPanel } from '@/components/settings/plan-panel'
 import { CoursesOnPagePanel } from '@/components/settings/courses-on-page-panel'
 import { JobBoardPanel } from '@/components/settings/job-board-panel'
 import { SendingDomainPanel } from '@/components/settings/sending-domain-panel'
@@ -283,7 +281,7 @@ export default function SettingsPage() {
         <p className="mb-5 text-[13px] text-etyme-muted">
           {/* The setup checklist (2026-10-28): every item, done, skipped or to do. */}
           <Link href={'/dashboard/settings/setup' as any} className="text-etyme-action-press">Setup checklist</Link>
-          {' '}— your company, addresses, sites, the people in charge, papers, bank details and your domain, one at a time.
+          {' '}— company, addresses, sites, people in charge, papers, bank and domain.
           {/* Owners is a pill of its own under People since 2026-11-13. */}
         </p>
       )}
@@ -467,9 +465,12 @@ function CompanyTab({ data, send, busy, openModel }: { data: Settings; send: Sen
 
   return (
     <>
-      <PlanPanel />
+      {c.mayChangeShowPeople && (
+        <Panel title="Plan & billing · Usage" subtitle="What Etyme bills the firm, and this month's work by kind.">
+          <Link href={"/dashboard/settings/billing" as Route} className="text-[14px] text-etyme-action-press underline">Open plan &amp; billing</Link> · <Link href={"/dashboard/settings/usage" as Route} className="text-[14px] text-etyme-action-press underline">Open usage</Link>
+        </Panel>
+      )}
       <HomePagePanel />
-      <PluginsPanel />
       <CoursesOnPagePanel />
       <JobBoardPanel />
       <Panel
@@ -744,7 +745,7 @@ function RolesTab({ data, send, busy }: { data: Settings; send: SendFn; busy: bo
               </button>
             </div>
             {open === r.id && r.canDo.count === 0 && (
-              <p className="mt-2 text-[12.5px] text-etyme-muted">Sees their own work and their own hours, nothing else. Give a person another role from Users &amp; permissions to let them do more.</p>
+              <p className="mt-2 text-[12.5px] text-etyme-muted">Sees their own work and hours only. Give another role in Users &amp; permissions.</p>
             )}
             {open === r.id && r.canDo.count > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
@@ -1104,7 +1105,7 @@ function WeekendShiftPanel({ data, send, busy }: { data: Settings; send: SendFn;
       </div>
       {!data.canEdit && <p className="text-[12px] text-etyme-muted pb-3">{ONLY_OWNER_OR_ADMIN}</p>}
       <p className="text-[12px] text-etyme-muted border-t border-etyme-rule pt-3 mt-1">
-        Dates already written on a placement’s “What is due” list keep their dates. Placements recorded from now on take the new rule.
+        Dates already written on a placement’s “What is due” list keep their dates. New ones follow it.
       </p>
     </Panel>
   )

@@ -2,25 +2,37 @@
 
 ## NOW — 2026-12-06 (read this first; older sections below are history)
 
-**Production:** `1ca6c24` (cut `fc057f99a`): the combined ship plus the prototype home page (162), Dec 6.
+**2026-12-07 · LearnAI learner flow proven by doing (branch only, no deploy).** `scripts/verify/learner-flow.mjs`: local runs A and B 63 pass, 0 fail (1 skip: the $7.99 line is not built), production read-only runs 1 and 2 14/14. Three flow defects fixed with checks (Continue opened lesson 1; a taken /c address was suggested; the certificate named the track twice). The 158 inbox proof holds locally; a real inbox on production needs a person. Record: decision 168, last section.
+
+**Production:** `cc86ecf` (cut `364160b95`): LearnAI, tenant layouts + agency skins, AI site editor, three doors. Dec 6.
 
 | In flight | Where | Gate |
 |---|---|---|
+| Billing Fable review + CPA audit | docs/plans/billing-review-fable-2026-12-07.md | 43 confirmed (3 blockers, 29 major, 11 minor), 6 split; audit: not ready to bill. Fixes queue as sprint WP 6.1 before the 10,000-transaction walk |
+| Two-week sprint WBS (Dec 8–21) | docs/plans/wbs-two-week-sprint-2026-12-07.md | 22 work packages, about 36 weekends of work on parallel streams; needs Pax's sprint exception, daily retests and Sharath's day-1 list. For Pax |
+| Completion timeline (checked) | docs/plans/completion-timeline-2026-12-07.md | 0 of the completion list retested; 16 built and waiting for retest; 61 items; about 39 weekends open. Proposes a retest-only weekend Dec 12–13 and money integrity first; new work waits unless Pax rules an exception. For Pax |
+| Layer 9: ERP/accounting integration (Pax, 2026-12-07) | booked, starts after the billing module finishes | Unified accounting service first (docs/integrations/erp-accounting-top20-2026-12-07.md); branch only; report when staged |
+| Template rebuild (179): NOT done | branch only, no deploy word | Open: Pax visual pass; skin picker in Settings missing; scenarios ran on test data, not the seeded world; Tapin lanes not confirmed on its record |
+| Batch cut-learn2 (LearnAI directory + free lessons, founder course, tenant-address fix + live at creation) | cut a3a7e42c8, release check green | Pax's deploy word |
+| Billing module + Etyme's books (177), Pax's ten rulings (175), one partner program (176) | branch only | Pax: ruling 8 contradicts itself (cap $99 below minimum $199); day 61 for seats? |
 | Item E: feature map (307 surfaces, 26 checked) + saved read-only checks + defect rule (172) | branch; `npm run verify` | Run after every deploy |
 | Home page in the prototype layout (162) | LIVE 1ca6c24 | Pax's visual pass |
 | Tenant pages: agency-first skins + AI edits on the firm's own key (164, 167) | branch only; docs/screens/agency-skins/ | Pax's visual pass, then deploy |
 | LearnAI step 1 (content fixes): done on branch | docs/screens/learnai-step1/ | Pax's review; 1-2-4 line from the tester |
-| LearnAI complete course (168): steps 1–3 done on branch (content fixes; course page; sign-in, submit, agent draft, staff confirm) | docs/screens/learnai-step3/ | Pax's review; deploy on Pax's word |
+| LearnAI complete course (168) | LIVE 8b76679 | A signed-in read of the new table |
+| Pricing, the adopted spec (175, superseding 169's terms): $19 seats, flow 3/1 owned and 2/2 originated, client fee 1% ($25 floor, $99 all-in cap, $199 minimum), credit packages 650/3,300/13,300, caps, partner tracks | branch only; prototype docs/screens/pricing-adopted/ | Full suite green, Pax's screenshot pass, Sharath's yes on the public words; the owner's payment key; blocked items in 175 |
 | Business course from one video (queued) | docs/learnai/video-sources.md | After AI from Zero is complete; needs the transcript |
 | Three doors (170): agency teams, vendor portal, resume portal | branch; docs/screens/three-doors/ | Pax's visual pass |
-| Founder course: engine, doors and the 22 lessons (171) | branch only | Pax visual pass; the 3/1 vs 2/2 flow split needs a ruling (169) |
+| Founder course: engine, doors and the 22 lessons (171) | branch only | Pax visual pass; the workbook's flow lines now follow 175 |
 | Tenant address fallback fix (174) | branch | Cut + release check, Pax deploy word, gate 5 |
 | /learnai course directory + free lessons signed out + Etyme consent card (168 amendment) | branch | release check on the cut, then Pax |
+| Partner share (176): 30% of profit 24 mo then 10%; implementation separate, $150/h partner rate | branch | Code change queued after pricing delta pass |
 | About page with the mission (165) | prototype: claude.ai/artifact/Npuxf5umAH4rkAeCSGgv3e | Sharath's yes, then build |
 
 | Waiting on a person | Who |
 |---|---|
-| 60-day trial wording on home and /pricing; /about's old price line | Pax |
+| /about's old price line (the home and /pricing lines now follow 169) | Pax |
+| Payment key in Vercel (owner pastes) and the first live charge | Owner / Pax |
 | 161 one-login seating (needs production access) | Sharath / Pax |
 | Harness pricing panel (60 simulated buyers) — run or not | Sharath |
 | Bake-off labels and spend; tripwire inbox proof; P-005 screenshot | Sharath / tester |
@@ -31,6 +43,7 @@
 - Internal pages and reports: less text, drawn first, real data only (166).
 - Mission (165): "Contractor work runs on spreadsheets and email, so no one agrees on what is true. Etyme is the one record the whole chain shares, with an agent doing the work on it."
 - Deployed builds: 155 prices + 60-day trial; 163 no platform fee; no real company names anywhere.
+- On the branch: 169 supersedes 155's copy and 163. Pages say "credits", never "tokens".
 
 ---
 
@@ -766,3 +779,20 @@ Not met. No batch has been retested.
 10. ANSWERED by record 107: the pack's batch 1 first. The rest of
     the handover's Batch 1: week 3, a delegated decision (record 108).
 11. May the digest scanner read mail, and by which door (point 2)?
+
+## 2026-12-07 · Decision 179, the door rebuilt in three layers
+
+Built on the branch, not deployed: four templates × three skins × the
+firm's branding; old layouts mapped; skin picker not built yet. Awaiting
+Pax's integration on the cut.
+
+## Schema queue
+- 2026-12-11 decision 211, Pax's rulings 4 and 5: Requirement.sourcePartner (free text, never deployed) is replaced by sourcePartnerCompanyId String? with relation "requirementSourcePartner" to Company (onDelete SetNull; Company gains requirementsSourced). BenchListing gains firmPhone String?. Data move: any free text in sourcePartner is left unset, never matched to a company by name; local etyme held 0 rows (the table was empty before push), production never had the column. Written by POST /api/requirements (pick checked against companiesOnList) and by askOntoBench / PATCH /api/consultants/[id] (firmPhone); read by firmReadsAt/typedOnly. Status: applied locally (etyme), awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of Requirement.sourcePartnerCompanyId and BenchListing.firmPhone proves it.
+- 2026-12-11 decision 211 addition 2 item 1 (onboarding request), changed by the independent review the same day: a new table OnboardingAsk (consultantId, companyId, askedAt, acceptedAt; one row per firm and person, both foreign keys, cascade) replaces the three ConsultantProfile columns onboardingAskedAt, onboardingAskedByCompanyId and onboardingAcceptedAt, which were never deployed and are gone from the schema. Reason: one slot on her record let a second firm's request wipe the first firm's accepted onboarding. ConsultantProfile still gains certifications Json?, experience Json?, resumeReadYesAt DateTime?. Additive against production. Written by POST /api/consultants/[id]/onboarding (the firm's own row) and POST /api/me/onboarding (her Accept of the one open ask); read by GET /api/consultants (the caller's firm's rows only) and GET /api/me/onboarding. lib/seed-rebuild names the table in its delete order and ConsultantProfile.publicAskedByCompanyId as a link. Status: applied locally (etyme, etyme_walks; the three unused columns dropped there), awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select from OnboardingAsk proves it.
+- 2026-12-11 decision 211 addition 3 (public link): ConsultantProfile gains publicAskedAt DateTime?, publicAskedByCompanyId String?, showEducationAt DateTime?, showCertificationsAt DateTime?. Additive, nullable. Written by POST /api/consultants/[id]/public-link (the ask) and POST /api/me/public-profile (her yes or no); read by GET /api/consultants, /api/me/page-sections and /c/[slug] (lib/public-site/three-doors-db). Status: applied locally, awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of ConsultantProfile.publicAskedAt proves it.
+- 2026-12-11 decision 211 (defect 4): Requirement gains sourcePartner String? (workAuthRequired already existed). Additive, nullable. Written, with workAuthRequired and description, by POST /api/requirements from the New job request form (lib/requirements/job-request-body). Status: applied locally, awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of Requirement.sourcePartner proves it.
+- 2026-12-11 decision 211 (defect 4): Requirement gains sourcePartner String? (workAuthRequired already existed). Additive, nullable. Written, with workAuthRequired and description, by POST /api/requirements from the New job request form (lib/requirements/job-request-body). Status: applied locally, awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of Requirement.sourcePartner proves it.
+- 2026-12-11 decision 211 (defect 3): ConsultantProfile gains phone String?. Additive, nullable. Read and written by src/app/api/consultants (POST, GET, PATCH) through lib/consultant-portfolio/forms. Status: applied locally, awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of ConsultantProfile.phone proves it.
+- 2026-12-09 decision 203 (Task B): Company gains paymentPathPayroll, paymentPathVendor, payrollTaxRemitter, salaryRunLeadDays, w2PayWaitsOn, accountingSettingsSetAt, accountingSettingsSetById; all defaulted or nullable, additive. Read by src/lib/money/accounting-settings-db.ts. Status: applied locally, awaiting cut. Release note: after deploy, one read-only select of Company.paymentPathPayroll proves it.
+- 2026-12-10 decision 207 + amendment (start rule): Requirement gains backgroundCheckMode (enum BackgroundCheckMode, default NOT_REQUIRED) and minExperienceYears Int?; Company gains minExperienceYears Int? (null reads 7); Verification gains section1CompletedAt, section2CompletedAt, hrDecision (enum BgcHrDecision), hrDecidedById, hrDecidedAt, verifiedYears, claimedYears; VerificationType gains EXPERIENCE. All additive, defaulted or nullable. Read by src/app/api/contracts/[id]/activate/start-waits-on.ts (not wired yet). Status: applied locally, awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of Requirement.backgroundCheckMode and Verification.hrDecision proves it.
+- 2026-12-10 decision 209 answer 8: Verification.hrDecidedById gains its relation `hrDecidedBy` to Person (named "verificationHrDecidedBy"; Person gains verificationsHrDecided). Additive: the column already exists, only a foreign key is added. Before push, any hrDecidedById not naming a Person must be nulled (none expected: the column is new in 207 and unpushed). Status: applied locally, awaiting cut; db push HELD for release day. Release note: after deploy, one read-only select of Verification.hrDecidedById joined to Person proves it.

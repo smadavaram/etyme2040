@@ -1,3 +1,4 @@
+import { releasedWithCheck } from '@/lib/money/payment-run-check'
 import { prisma } from '@/lib/db'
 import { clientLineWhere } from '@/lib/money/team-lines'
 import { accessActor, recordAccess, recordRefusal } from '@/lib/access-log'
@@ -110,6 +111,7 @@ export async function loadRunReceipts(
     where: { id: runId },
     select: {
       id: true, companyId: true, status: true, currency: true, scheduledFor: true,
+      createdById: true, approvedById: true, approvedAt: true, secondCheckEventId: true,
       items: {
         select: {
           id: true, amountCents: true,
@@ -168,9 +170,18 @@ export async function loadRunReceipts(
           : `This run is ${run.status.toLowerCase()}, so there is nothing in it to send to your system.`,
     }
   }
+  // The invoice lines are how the client pays (record 87): money leaving.
+  // An approved run leaves only with its checker's fresh second check, the
+  // same rule the run file and the confirmation read (WBS M6).
+  const released = releasedWithCheck(run)
+  if (!released.ok) return { ok: false, status: 422, code: 'NOT_APPROVED', says: released.says }
+  // This file carries the coded lines of invoice receipts typed in. A bill
+  // the supplier sent through Etyme (decision 205 item 2) is in the run's
+  // own file (lib/money/run-file-read), not here.
+  const items = run.items.flatMap((i) => (i.vendorBill ? [{ ...i, vendorBill: i.vendorBill }] : []))
   // Who approved each week, by name, in one read.
   const approverIds = new Set<string>()
-  for (const i of run.items) for (const l of i.vendorBill.lines) {
+  for (const i of items) for (const l of i.vendorBill.lines) {
     if (l.timesheet?.clientApprovedById) approverIds.add(l.timesheet.clientApprovedById)
   }
   const people = approverIds.size
@@ -180,7 +191,7 @@ export async function loadRunReceipts(
 
   const [register, coding] = await Promise.all([
     prisma.counterparty.findMany({
-      where: { companyId, otherCompanyId: { in: [...new Set(run.items.map((i) => i.vendorBill.vendorCompanyId))] } },
+      where: { companyId, otherCompanyId: { in: [...new Set(items.map((i) => i.vendorBill.vendorCompanyId))] } },
       select: { companyId: true, otherCompanyId: true, relationship: true, vendorNumber: true },
     }),
     prisma.companyCoding.findUnique({ where: { companyId }, select: { companyCode: true } }),
@@ -188,7 +199,7 @@ export async function loadRunReceipts(
   const companyCode = codingBlock(coding, null).companyCode
 
   const receipts: ReceiptIn[] = []
-  for (const i of run.items) {
+  for (const i of items) {
     const b = i.vendorBill
     const gate = await mayPayKeyedReceipt(b.id)
 

@@ -415,12 +415,19 @@ export function requestReasonNow(
 export function heldFrom(rows: VerificationRow[]): HeldDocument[] {
   const out: HeldDocument[] = []
   const newest = newestReports(rows)
+  // The I-9 is read as its newest answer too, kept out of newestReports so
+  // the screening-report wording (pre-adverse notice) never speaks of it.
+  for (const r of rows) {
+    if (r.type !== 'I9_EVERIFY' || !REPORTED.includes(r.status)) continue
+    const had = newest.get(r.type)
+    if (!had || reportedOn(r) >= reportedOn(had)) newest.set(r.type, r)
+  }
   for (const r of rows) {
     // A screening company's report is read as its newest one. An older
     // clear report does not stand beside a newer flagged one: until
     // 2026-10-21 it did, and a flagged re-check read as cleared (found by
     // the document-flow walk).
-    if (orderedNotCollected(r.type) && REPORTED.includes(r.status) && newest.get(r.type) !== r) continue
+    if (newestWins(r.type) && REPORTED.includes(r.status) && newest.get(r.type) !== r) continue
     const accepted = r.status === 'CLEAR' || r.status === 'CONDITIONAL'
     const validFrom = r.validFrom ?? r.issuedAt ?? null
     out.push({ key: r.type, validFrom, expiresAt: r.expiresAt ?? null, accepted })
@@ -443,6 +450,16 @@ const WORKER_AGREEMENTS = ['NDA', 'NCA', 'EMPLOYMENT_AGREEMENT']
 
 /** The statuses a screening company's answer can carry. ORDERED (IN_PROGRESS) is not an answer. */
 const REPORTED = ['CLEAR', 'CONDITIONAL', 'FLAGGED', 'FAILED']
+
+/**
+ * Types read as their newest answer: a screening company's report, and
+ * the I-9. A refused I-9 recorded today beside last year's clear one is a
+ * refused I-9 (papers lane finding, 2026-12-08: the older CLEAR row
+ * cleared the start).
+ */
+function newestWins(type: string): boolean {
+  return orderedNotCollected(type) || type === 'I9_EVERIFY'
+}
 
 /** When a report was rendered, as recorded: the provider's date first. */
 function reportedOn(r: VerificationRow): number {
@@ -933,7 +950,7 @@ export function contractClearance(input: {
     // record, in somebody's name.
     requiredTypes: standing.filter((s) => s.required && !s.waived).map((s) => s.key),
   })
-  const cover = forActivation(rawCover)
+  const cover = forActivation(rawCover, input.supplierName, input.supplierCertificates, input.on)
 
   // ── What moves the verdict, and what only gets said ──
   //
@@ -1036,7 +1053,15 @@ export const UNSUPPORTED_FORM_STOPS_A_START = false
  * firm records the contract at all. So a missing certificate is chased,
  * with a reason recorded on the way through, and an expired one is not.
  */
-function forActivation(cover: CoverGate): CoverGate {
+/** A certificate a supplier produced, as the cover gate reads one (`supplierCoverGate`). */
+const PRODUCED = ['CLEAR', 'CONDITIONAL', 'EXPIRED']
+
+function forActivation(
+  cover: CoverGate,
+  supplierName: string,
+  certificates: ReadonlyArray<{ type: string; status?: string; expiresAt?: Date | null }>,
+  on: Date,
+): CoverGate {
   if (cover.outcome !== 'BLOCK') return cover
   // Cover that has not begun is treated as lapsed cover, not as missing
   // cover: the difference that earns a downgrade is "nobody ever asked
@@ -1050,7 +1075,31 @@ function forActivation(cover: CoverGate): CoverGate {
   // sentence is written for the submit button — "Nobody can be submitted
   // through …" — and read on an activation refusal it answered a question
   // nobody had asked (the simulation, 2026-10-20).
-  if (lapsed.length > 0) return { ...cover, says: cover.says.replace(/Nobody can be submitted through/g, 'Nobody can start through') }
+  if (lapsed.length > 0) {
+    // The day it lapsed is the recorded expiry, said as a date, and the
+    // ask is the renewal (papers lane finding, 2026-12-08: "expired 3
+    // days ago" named no day, and the fix spoke of a submission).
+    const lapsedOn = lapsed
+      .filter((b) => b.standing === 'EXPIRED')
+      .map((b) => {
+        // Only a certificate that ran out: a renewal received and not
+        // verified, or one whose cover ends next year, did not lapse (P4
+        // review, 2026-12-10: the sentence read "lapsed on Dec 6, 2027").
+        const ends = certificates
+          .filter((c) => c.type === b.key && c.expiresAt && c.expiresAt.getTime() < on.getTime() && (!c.status || PRODUCED.includes(c.status)))
+          .map((c) => c.expiresAt!.getTime())
+        const label = b.label.charAt(0).toUpperCase() + b.label.slice(1)
+        return ends.length ? `${label} lapsed on ${plainDate(new Date(Math.max(...ends)).toISOString())}.` : null
+      })
+      .filter((x): x is string => x !== null)
+    const says = [cover.says.replace(/Nobody can be submitted through/g, 'Nobody can start through'), ...lapsedOn].join(' ')
+    // Only an expired certificate is renewed. Cover that has not begun is
+    // already renewed; the ask is the broker's start date (cover-gap.ts).
+    const fix = lapsed.some((b) => b.standing === 'EXPIRED')
+      ? `Ask ${supplierName} for the renewed certificate. Once it is on file, the start goes ahead.`
+      : `Renewing is not the ask — the renewal is already here. Ask ${supplierName}'s broker to bring the start forward, or nobody starts before the cover does.`
+    return { ...cover, says, fix }
+  }
   return {
     ...cover,
     outcome: 'WARN',

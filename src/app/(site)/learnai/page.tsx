@@ -10,7 +10,7 @@ import { courseEntryHref } from '@/lib/plugin-host'
 import { appUrl } from '@/lib/app-url'
 import { LearnDirectory } from '@/lib/public-site/learn-directory-view'
 import { directoryCourses, lessonCount } from '@/lib/public-site/learn-directory'
-import { lessonSignInHref } from '@/lib/learn-return'
+import { lessonSignInHref } from '@/lib/one-login'
 import { getSessionEmail } from '@/lib/api-context'
 import { prisma } from '@/lib/db'
 import { hasLearnConsent } from '@/lib/public-site/learnai-consent'
@@ -61,7 +61,7 @@ export default async function FreeTrainingDoor({ searchParams }: { searchParams?
   const startHref: Record<string, string> = {}
   for (const c of courses) {
     for (const p of c.paths.length ? c.paths : [{ key: c.key, startPath: c.startPath }]) {
-      startHref[p.key] = signedIn ? p.startPath : lessonSignInHref(p.startPath)
+      startHref[p.key] = signedIn ? p.startPath : lessonSignInHref(COURSE_TENANT_SLUG, p.startPath)
     }
   }
   return (

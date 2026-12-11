@@ -86,7 +86,7 @@ describe('LearnAI: a free course opens signed out; signed in saves and logs; the
     signOut()
     const shell = src('src/app/learn/_components/lesson-shell.tsx')
     expect(shell).toContain('Sign in to submit your project')
-    expect(shell).toMatch(/href=\{lessonSignInHref\(href\(step\.key\)\)\}>Sign in to submit your project/)
+    expect(shell).toMatch(/href=\{lessonSignInHref\(tenant, href\(step\.key\)\)\}>Sign in to submit your project/)
     const r = await submitPost(req('POST', '/api/learn/tapin/projects', { track: 'non-it', projectKey: 'x', answers: {} }), { params: Promise.resolve({ tenant: 'tapin' }) })
     expect(r.status).toBe(401)
   })

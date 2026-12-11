@@ -3,7 +3,8 @@
 import { readJson } from '@/lib/read-response'
 import { ratesSay } from '@/lib/money/pay-words'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, type MouseEvent } from 'react'
+import { PAY_RELEASED } from './pay-stubs'
 import { useSession } from '@/components/session-provider'
 import { usePageSection } from '@/components/page-section'
 import { refusalOf, refusedRead } from '@/lib/money/refused-read'
@@ -11,13 +12,17 @@ import { compact as formatRate, amount } from '@/lib/money-display'
 import { ListSurface, type Column } from '@/components/list-surface'
 import { FilterChips, LoadingState, PageHead, RefusedState, Stat } from '@/components/ui'
 import { plainDate } from '@/lib/plain-date'
-import { payFileHref } from '@/lib/money/payroll-rows'
+import { payFileHref, payFileSays } from '@/lib/money/payroll-rows'
+import { payItemsFrom } from '@/lib/money/payroll-page-read'
 import { hasPermission } from '@/lib/permissions'
 import { EXEMPTION_CHOICES, exemptBody, exemptSavedSays, type ExemptChoice } from '@/lib/money/exempt-form'
 import { formatMonth } from '@/lib/format-date'
 import { payrollRunSays, postedInMoreThanOneCurrency } from '@/lib/money/payroll-run-says'
 import { WindowRepair } from './window-repair'
 import PayrollDrafts from './payroll-drafts'
+import PayStubs from './pay-stubs'
+import { BonusPay } from './bonus-pay'
+import { offersBonus } from '@/lib/money/bonus-form'
 import { OwnerGateLine } from '@/components/owner-gate-line'
 import type { OwnerLine } from '@/lib/owner-gate'
 
@@ -323,11 +328,22 @@ export default function PayrollPage() {
   const mayRecordExempt = hasPermission(permissions, 'payroll.run')
   // Repairing a pay window is too, as POST /api/payroll/window-repair asks.
   const mayRepairWindow = hasPermission(permissions, 'payroll.run')
+  // And a bonus, as POST /api/payroll/off-cycle asks.
+  const mayRunPay = hasPermission(permissions, 'payroll.run')
   // The section this page sits under on the reader's own menu, and
   // nothing while that is not known yet — never a word typed by hand.
   const eyebrow = usePageSection('/dashboard/payroll')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('')
+  // The period shown is in the address (?period=), so a reload after the pay
+  // file is made opens the same period (walk-payroll-file, 2026-12-10).
+  const [selectedPeriod, setPeriodState] = useState<string>('')
+  useEffect(() => { const asked = new URLSearchParams(window.location.search).get('period'); if (asked) setPeriodState(asked) }, [])
+  const setSelectedPeriod = useCallback((next: string) => {
+    setPeriodState(next)
+    const q = new URLSearchParams(window.location.search)
+    if (next) q.set('period', next); else q.delete('period')
+    window.history.replaceState(null, '', `${window.location.pathname}${q.toString() ? `?${q}` : ''}`)
+  }, [])
   const [companyId, setCompanyId] = useState<string | null>(null)
   const [processing, setProcessing] = useState(false)
   // The company's own pay periods, where it pays every week or every
@@ -339,6 +355,30 @@ export default function PayrollPage() {
   const [runsHere, setRunsHere] = useState(true)
   const [nothingToPay, setNothingToPay] = useState<string | null>(null)
   const [payFileNote, setPayFileNote] = useState<string | null>(null)
+  // What the pay file just downloaded is, in the route's words (x-pay-file-changed).
+  const [payFileSaid, setPayFileSaid] = useState<string | null>(null)
+  const downloadPayFile = async (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    setPayFileSaid(null)
+    try {
+      const res = await fetch(e.currentTarget.href)
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        setPayFileSaid(body?.error?.message ?? body?.says ?? 'The pay file could not be made. Reload the page and try again.')
+        return
+      }
+      const fileName = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'pay-file.csv'
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+      setPayFileSaid(payFileSays({ fileName, changed: res.headers.get('x-pay-file-changed'), stubsKept: res.headers.get('x-pay-stubs-kept') }))
+    } catch {
+      setPayFileSaid('The pay file could not be made. Reload the page and try again.')
+    }
+  }
   // Why the pay file is not offered yet: the period is not worked out.
   const [payFileWaits, setPayFileWaits] = useState<string | null>(null)
   // Who has a week held off this pay, above the table, before the run.
@@ -393,7 +433,7 @@ export default function PayrollPage() {
 
       const body = await res.json()
       setRefusedSaid(null)
-      setPayItems(body.data?.payItems ?? [])
+      setPayItems(payItemsFrom<PayItem>(body))
       setSpreadLabel(body.data?.spreadLabel ?? null)
       setPaidElsewhere(body.data?.paidElsewhere ?? [])
       setSummary(body.data?.summary ?? null)
@@ -413,7 +453,9 @@ export default function PayrollPage() {
       if (!periodChosen) {
         setPeriodChosen(true)
         // A company that pays by its own periods opens on the current one.
-        if (periods && !selectedPeriod) setSelectedPeriod(periods.current)
+        // A period named in the address is kept; else the current one.
+        const asked = new URLSearchParams(window.location.search).get('period')
+        if (periods && !selectedPeriod && !asked) setSelectedPeriod(periods.current)
       }
     } catch (err: any) {
       setError(err.message)
@@ -462,6 +504,8 @@ export default function PayrollPage() {
         throw new Error(body.error?.message ?? `HTTP ${res.status}`)
       }
       setRunSaid(payrollRunSays(action, body.data ?? {}))
+      // Releasing the pay is what issues the stubs, so the Pay stubs section reads again.
+      if (action === 'process') window.dispatchEvent(new Event(PAY_RELEASED))
 
       // Refresh
       fetchPayroll()
@@ -716,8 +760,18 @@ export default function PayrollPage() {
       key: 'payStatus',
       label: 'Status',
       render: (row) => (
-        <span className={`chip ${statusChipClass(row.payStatus)}`}>
-          {row.statusSays ?? row.payStatus.replace('_', ' ')}
+        <span className="inline-flex items-start gap-2">
+          <span className={`chip ${statusChipClass(row.payStatus)}`}>
+            {row.statusSays ?? row.payStatus.replace('_', ' ')}
+          </span>
+          {/* A one-off bonus, on an employee's own line only, by a seat that runs payroll (T6).
+              An act beside the row's status, never a column: the table export carries data only. */}
+          {mayRunPay && offersBonus(row) && (
+            <BonusPay
+              row={{ sellContractId: row.sellContractId!, personId: row.person.id, personName: row.person.name, currency: row.payCurrency, periodStart: row.payPeriod?.start ?? new Date().toISOString().slice(0, 10) }}
+              onPaid={() => { void fetchPayroll(); window.dispatchEvent(new Event(PAY_RELEASED)) }}
+            />
+          )}
         </span>
       ),
       sortValue: (row) => row.payStatus,
@@ -822,7 +876,7 @@ export default function PayrollPage() {
             <span className="max-w-[36ch] text-[12px] text-etyme-attention">{payFileWaits}</span>
           )}
           {!nothingToPay && !payFileWaits && (
-            <a href={payFileHref(selectedPeriod)} className="btn-secondary" download>
+            <a href={payFileHref(selectedPeriod)} className="btn-secondary" download onClick={downloadPayFile}>
               Download pay file
             </a>
           )}
@@ -894,7 +948,9 @@ export default function PayrollPage() {
         </p>
       )}
       {runSaid && <p role="status" className="mb-2 text-[12.5px] text-etyme-verified">{runSaid}</p>}
+      {payFileSaid && <p role="status" className="mb-2 text-[12.5px] text-etyme-verified">{payFileSaid}</p>}
       <PayrollDrafts />
+      <PayStubs />
 
       {/* Stats row — prototype Stat component pattern */}
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1105,9 +1161,7 @@ function BenchReserves() {
       {pots.length === 0 && (
         <div className="panel mt-4">
           <p className="text-[13px] text-etyme-muted">
-            Nothing has been held back for anybody. A reserve only fills where the house
-            bench policy is to fund the bench from a slice of each share — on the other
-            three policies a consultant never sees a deduction they were not told about.
+            Nothing is held back for anybody. A reserve fills only under the policy that funds the bench from each share.
           </p>
         </div>
       )}

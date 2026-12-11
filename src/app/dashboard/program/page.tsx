@@ -722,8 +722,7 @@ function Today({ data, queue, queueLoaded, queueSays, tenure, tenureSays, busy, 
           {data.mayRaise
             ? 'Raise a job request and, within plan, it publishes itself to the suppliers Procurement cleared.'
             : 'When somebody here raises a job request, within plan it publishes itself to the suppliers Procurement cleared.'}
-          {' '}Their submissions, the interviews, the award, the paperwork, the hours and the invoices all come
-          back to this page — every contractor on site, across every supplier, with tenure added up.
+          {' '}Their submissions, interviews, awards, papers, hours and invoices come back here, for every contractor on site.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {data.mayRaise && (
@@ -824,6 +823,7 @@ function Today({ data, queue, queueLoaded, queueSays, tenure, tenureSays, busy, 
                       autoFocus
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
+                      aria-label="Why this week is right anyway"
                       placeholder="Why this week is right anyway — it goes on the signature"
                       className="flex-1 min-w-[240px] px-3 py-1.5 text-xs border border-etyme-rule rounded bg-white text-etyme-ink"
                     />

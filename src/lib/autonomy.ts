@@ -142,6 +142,21 @@ export type Act =
 // ── The things we do that nobody asked for ─────────────
 
 const UNPROMPTED: Record<string, { rung: Rung; basis: Basis; says: string }> = {
+  CUT_PRICED_ON_WHOLE_WEEK: {
+    rung: 'L0',
+    basis: 'RULE',
+    says: 'A payer’s cut could not be priced to the days of a split line, so the check read the whole week’s hours, as before. It wrote this row so the case is read when the rule is decided. It changed nothing.',
+  },
+  RAIL_PAYMENT_MATCHED: {
+    rung: 'L5',
+    basis: 'RULE',
+    says: 'The payment service reported a payment that matched the amount and currency owed, so it marked the payment paid. It moved no money.',
+  },
+  RAIL_REPORT_LEFT_OPEN: {
+    rung: 'L0',
+    basis: 'RULE',
+    says: 'The payment service reported a payment that did not match, so it left the payment open and wrote down why. It changed nothing.',
+  },
   DUE_CYCLES_SCAN: {
     rung: 'L0',
     basis: 'RULE',
@@ -398,6 +413,13 @@ const UNPROMPTED: Record<string, { rung: Rung; basis: Basis; says: string }> = {
 // ── The things that are governance, not autonomy ─────────
 
 const ENFORCEMENT: Record<string, { outcome: Outcome; basis: Basis; says: string }> = {
+  // Invoice verification (record 205 item 1): an invoice receipt whose
+  // amount differs from what was received past tolerance is held from payment.
+  PAYMENT_BLOCKED: {
+    outcome: 'BLOCK',
+    basis: 'RULE',
+    says: 'An invoice receipt was held from payment because its amount differs from what was received by more than the tolerance. A person other than the one who posted it releases it, with a reason.',
+  },
   // A payment the rules refused (lib/money/payment-refused), written by
   // every door that pays, before the refusal is said.
   PAYMENT_REFUSED: {
@@ -526,7 +548,7 @@ const ENFORCEMENT: Record<string, { outcome: Outcome; basis: Basis; says: string
 
 const ATTRIBUTED: Record<string, { basis: Basis }> = {}
 const RULE_ATTRIBUTED = [
-  'ACCESS_GRANTED', 'ACCESS_REINSTATED', 'ACCESS_REVOKED',
+  'ACCESS_GRANTED', 'ACCESS_REINSTATED', 'ACCESS_REVOKED', 'PAY_PERIODS_WRITTEN', 'INVOICE_VOIDED',
   'ACCESS_SUSPENDED', 'ADDRESS_CHANGED', 'AGREEMENT_AMENDED',
   'AGREEMENT_ENDED', 'AGREEMENT_SIGNED', 'ALUMNI_ASK_BACK',
   'API_KEY_ISSUED', 'API_KEY_REVOKED', 'APPROVAL_RULE_CREATED',
@@ -550,7 +572,7 @@ const RULE_ATTRIBUTED = [
   'EXPENSE_SUBMITTED', 'HOLIDAYS_ADDED', 'HOLIDAY_REMOVED',
   'IMPORT_COMMITTED', 'INTERVIEW_ACCEPTED', 'INTERVIEW_DECLINED',
   'INVITATION_ACCEPTED', 'INVITATION_COPIED', 'INVITATION_DECLINED', 'INVITATION_SENT_AGAIN', 'INVITATION_WITHDRAWN',
-  'INVOICE_GENERATED', 'INVOICE_HELD', 'INVOICE_HOLD_LIFTED', 'INVOICE_MATCH_OVERRIDDEN', 'INVOICE_MATCH_OVERRIDE_WITHDRAWN',
+  'INVOICE_GENERATED', 'INVOICE_HELD', 'INVOICE_HOLD_LIFTED', 'INVOICE_MATCH_OVERRIDDEN', 'INVOICE_MATCH_OVERRIDE_SECONDED', 'INVOICE_MATCH_OVERRIDE_WITHDRAWN',
   'INVOICE_SUBMITTED', 'LEADS_READ', 'LEAD_KEPT_APART_BY_PERSON',
   'LEAD_MERGED_BY_PERSON', 'LEGAL_HOLD_LIFTED', 'LEGAL_HOLD_PLACED',
   'OPENING_WRITTEN_UP', 'ORDER_LOCKED', 'ORDER_SETTLED',
@@ -658,6 +680,11 @@ ATTRIBUTED.WEEK_APPROVAL_LINK_SENT = { basis: 'RECORDED' }
 ATTRIBUTED.WEEK_APPROVAL_LINK_HANDED_BACK = { basis: 'RECORDED' }
 ATTRIBUTED.TIMESHEET_APPROVED_BY_EMAIL = { basis: 'RECORDED' }
 ATTRIBUTED.TIMESHEET_SENT_BACK_BY_EMAIL = { basis: 'RECORDED' }
+// Finance or the Owner reopened a closed month with a reason (decision 205 item 4):
+// the row records that person's act.
+ATTRIBUTED.POSTING_PERIOD_REOPENED = { basis: 'RECORDED' }
+// A person released a payment block with a reason (decision 205 item 1).
+ATTRIBUTED.PAYMENT_BLOCK_RELEASED = { basis: 'RECORDED' }
 // Staff ran a one-off by hand with the CRON_SECRET
 // (POST /api/staff/backfill-claimed-at): a person pressed it, and the rule
 // in claimSignedUpFirms decided which firms it marked.
@@ -1452,6 +1479,20 @@ export const JOBS: Record<string, Job> = {
     basis: 'RULE',
     says: 'Marks an agreement as running out or run out, and rolls an auto-renewing one on for another term. A date comparison against a document both sides signed.',
     writes: ['AGREEMENT_TERM_WATCH'],
+  },
+  'flow-statements': {
+    job: 'flow-statements',
+    rung: 'L3',
+    basis: 'RULE',
+    says: 'Once a month it issues each firm its statement for a billing cycle that has ended, once per cycle. It charges nobody, and an issued statement never changes.',
+    writes: [],
+  },
+  'etyme-dunning': {
+    job: 'etyme-dunning',
+    rung: 'L3',
+    basis: 'RULE',
+    says: 'Sends one reminder on each of Etyme’s own invoices that fell due and is still owed, once, and lists the firms fifteen days past due. It charges nobody and changes no invoice.',
+    writes: [],
   },
   'end-contracts': {
     job: 'end-contracts',

@@ -1,5 +1,6 @@
 'use client'
 
+import { stillToPay } from '@/lib/money/paid-beyond-total'
 import { OwnerGateLine } from '@/components/owner-gate-line'
 import { readJson } from '@/lib/read-response'
 
@@ -21,6 +22,7 @@ import { Receipts } from './receipts'
 import { DownloadRunFile, DownloadReceiptLines, ReceiptLineStates, AnswerFromYourSystem, ConfirmRunPaid, MarkRunPaid, RunConfirmSummary } from './payment-run-file'
 import type { ConfirmSummary } from '@/lib/money/run-confirm'
 import { formatDay } from '@/lib/format-date'
+import { useSecondCheck, askedFor } from '@/components/step-up/second-check-dialog'
 
 /**
  * Accounts payable.
@@ -79,10 +81,20 @@ export default function ApPage() {
   const [error, setError] = useState<string | null>(null)
   const [denied, setDenied] = useState<string | null>(null)
   const [currency, setCurrency] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('chains')
+  // The chosen view is in the address too, so a reload after a Save opens
+  // the same view and the saved record is still in sight (walk-invoice-receipt,
+  // 2026-12-10).
+  const viewParam = searchParams.get('view')
+  const [chosen, setTabState] = useState<Tab | null>(TABS.some((t) => t.key === viewParam) ? (viewParam as Tab) : null)
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next)
+    const q = new URLSearchParams(window.location.search)
+    q.set('view', next)
+    window.history.replaceState(null, '', `${window.location.pathname}?${q.toString()}`)
+  }, [])
   // A receipt opened from the exception queue, shown in Invoice receipts.
   const [focus, setFocus] = useState<string | null>(null)
-  const openReceipt = useCallback((id: string) => { setFocus(id); setTab('receipts') }, [])
+  const openReceipt = useCallback((id: string) => { setFocus(id); setTab('receipts') }, [setTab])
   // A program office running somebody else's program opens on that
   // program's payables. This is the way back to its own — and it is in
   // the URL, not in React state, so a
@@ -115,6 +127,14 @@ export default function ApPage() {
     () => data?.currencies?.find((c: any) => c.currency === currency) ?? null,
     [data, currency]
   )
+  // Without a book, the views that read one are not offered; the invoice
+  // receipts list is already drawn above, so it is not offered twice.
+  const shownTabs = book ? TABS : TABS.filter((t) => t.key === 'exceptions' || t.key === 'runs')
+  // Nothing chosen: a role that may not see the chains opens on its invoice
+  // receipts, never on a view that only says it is withheld, so a receipt
+  // just recorded is in sight after a reload (walk-invoice-receipt, 2026-12-10).
+  const tab: Tab = chosen ?? (data && data.bothSides === false ? 'receipts' : 'chains')
+  const shownTab: Tab = shownTabs.some((t) => t.key === tab) ? tab : shownTabs[0].key
 
   // Money pages wait (sign-up walk, round three, #17): until the session
   // says whose company this is, no direction word, no tab, no figure.
@@ -230,13 +250,26 @@ export default function ApPage() {
         </div>
       )}
 
-      {book && (
+      {/* The views are drawn without waiting for a book (hire-to-pay walk,
+          D5): a client with nothing in its payables book still reaches its
+          exceptions and payment runs. The views that read a book wait. */}
+      {!loading && !error && !denied && data && (
         <>
-          <Mirror book={book} />
+          {book && <Mirror book={book} />}
+
+          {/* Bills sent through Etyme are listed beside typed-in receipts, never
+              only when none are typed (hire-to-pay walk, 2026-12-10, step 11).
+              The figure stays the Mirror's: the stats here are not drawn twice. */}
+          {data.source === 'BILLS_AND_INVOICES' && data.supplierInvoices?.rows?.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="font-serif text-[18px] text-etyme-ink">Bills sent to you through Etyme</h2>
+              <SupplierInvoices owed={{ ...data.supplierInvoices, books: [] }} note="" link={null} />
+            </div>
+          )}
 
           <FilterChips<Tab>
             label="Accounts payable views"
-            options={TABS.map((t) => ({
+            options={shownTabs.map((t) => ({
               key: t.key,
               label: t.label,
               count: t.key === 'chains'
@@ -245,20 +278,20 @@ export default function ApPage() {
                   ? (data.payWhenPaid?.length ?? 0)
                   : t.key === 'exceptions' || t.key === 'runs' || t.key === 'receipts'
                     ? undefined
-                    : (data.hops?.filter((h: any) => h.currency === book.currency).length ?? 0),
+                    : (data.hops?.filter((h: any) => h.currency === book?.currency).length ?? 0),
             }))}
-            value={tab}
+            value={shownTab}
             onChange={setTab}
           />
 
-          {tab === 'chains' && <Chains data={data} book={book} />}
-          {tab === 'hops' && <Hops data={data} book={book} />}
-          {tab === 'clause' && <Clause data={data} book={book} />}
-          {tab === 'receipts' && <Receipts books={books} focus={focus} />}
-          {tab === 'exceptions' && <Exceptions books={books} onOpen={openReceipt} />}
-          {tab === 'runs' && (
+          {shownTab === 'chains' && book && <Chains data={data} book={book} />}
+          {shownTab === 'hops' && book && <Hops data={data} book={book} />}
+          {shownTab === 'clause' && book && <Clause data={data} book={book} />}
+          {shownTab === 'receipts' && <Receipts books={books} focus={focus} />}
+          {shownTab === 'exceptions' && <Exceptions books={books} onOpen={openReceipt} />}
+          {shownTab === 'runs' && (
             <PaymentRuns
-              currency={book.currency}
+              currency={book?.currency ?? currency ?? 'USD'}
               onOpenReceipts={() => setTab('receipts')}
               // A run is drawn from the reader's own firm's book under the
               // reader's own role — the route has no seat — so a program
@@ -329,7 +362,9 @@ function SupplierInvoices({ owed, note, link }: { owed: any; note: string; link:
       label: 'Outstanding',
       align: 'right' as const,
       render: (r) => (
-        <span className="tabular-nums">{amount(r.outstandingMinor, r.currency)}</span>
+        r.outstandingMinor < 0
+          ? <span className="chip chip--danger" title={stillToPay(r.totalMinor, r.paidMinor, r.currency).says ?? undefined}>{stillToPay(r.totalMinor, r.paidMinor, r.currency).figure}</span>
+          : <span className="tabular-nums">{amount(r.outstandingMinor, r.currency)}</span>
       ),
       sortValue: (r) => r.outstandingMinor,
     },
@@ -449,9 +484,8 @@ function Mirror({ book }: { book: any }) {
       )}
 
       <p className="max-w-[72ch] text-[11px] text-etyme-faint">
-        Days to pay is counted back through real months rather than divided by an
-        average, so growth does not move it. The textbook ratio reads{' '}
-        {book.dpo.naiveDays ?? '—'} days, which is what a spreadsheet would have said.
+        Days to pay counts back through real months, so growth does not move it. The simple ratio reads{' '}
+        {book.dpo.naiveDays ?? '—'} days.
       </p>
     </section>
   )
@@ -466,10 +500,7 @@ function Chains({ data }: { data: any; book: any }) {
     return (
       <div className="panel">
         <p className="text-[13px] text-etyme-muted">
-          A chain lays what a client paid beside what its supplier was paid for the same
-          work, and the gap between those two numbers is the margin on that placement. So
-          the chains are not shown to your role. Everything the firm owes, and when each
-          invoice receipt falls due, is above.
+          A chain shows the margin on a placement, so your role does not see chains. What the firm owes, and when, is above.
         </p>
       </div>
     )
@@ -479,10 +510,7 @@ function Chains({ data }: { data: any; book: any }) {
     return (
       <div className="panel">
         <p className="text-[13px] text-etyme-muted">
-          No invoice receipt here can be tied to the bill to the client that funds it, so
-          there is no chain to lay out. An invoice receipt needs a buy contract, and that buy contract needs
-          a linked sell contract — without both, a cost has no revenue beside it, and a
-          count of days between paying out and being paid would be invented rather than measured.
+          No invoice receipt here traces to a client bill. A chain needs a buy contract linked to a sell contract.
         </p>
       </div>
     )
@@ -491,9 +519,7 @@ function Chains({ data }: { data: any; book: any }) {
   return (
     <div className="space-y-4">
       <p className="max-w-[72ch] text-[13px] text-etyme-muted">
-        One chain per invoice receipt we can trace back to the bill to the client funding it.
-        The gap between paying out and being paid in is the number nobody has, because
-        each party can only see its own hop.
+        One chain per invoice receipt traced to the client bill that funds it, with the days between paying out and being paid.
       </p>
 
       {chains.map((c: any) => (
@@ -686,9 +712,7 @@ function Clause({ data }: { data: any; book: any }) {
     return (
       <div className="panel">
         <p className="text-[13px] text-etyme-muted">
-          No obligation here is written as conditional on somebody else paying first. That
-          is worth knowing: it means the wait stops where it started rather than traveling
-          downwards.
+          No obligation here waits on somebody else paying first, so no wait passes down the chain.
         </p>
       </div>
     )
@@ -697,10 +721,7 @@ function Clause({ data }: { data: any; book: any }) {
   return (
     <div className="space-y-3">
       <p className="max-w-[72ch] text-[13px] text-etyme-muted">
-        A pay-when-paid clause moves the wait for money one layer down. Between companies it is
-        ordinary and enforceable. Against a worker it is generally unenforceable and it is
-        the clause that decides whose rent waits on a client&rsquo;s payment run — which is
-        why those are listed apart rather than in the same column.
+        Pay-when-paid is ordinary between companies. Against a worker it is generally unenforceable, so those are listed apart.
       </p>
       {flags.map((f: any) => (
         <article
@@ -872,6 +893,7 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
   const [failed, setFailed] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const check = useSecondCheck()
   const [payOn, setPayOn] = useState(() => new Date().toISOString().slice(0, 10))
   // What was said about one run, on that run's row: the route's sentence
   // after Approve, Mark it paid or Cancel, and what a confirmation did.
@@ -922,11 +944,21 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
     setBusy(true)
     setFailed(null)
     try {
-      const r = await fetch('/api/ap/payment-runs', {
+      const send = (proof?: string) => fetch('/api/ap/payment-runs', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, action }),
+        body: JSON.stringify({ id, action, ...(proof ? { proof } : {}) }),
       })
+      let r = await send()
+      // Approving asks for a fresh second check for this run; the route says which.
+      if (action === 'approve' && r.status === 403) {
+        const asked = askedFor(await r.clone().json().catch(() => null))
+        if (asked) {
+          const proof = await check.ask(asked.act, asked.subjectId)
+          if (!proof) return
+          r = await send(proof)
+        }
+      }
       const b = await readJson(r)
       setRowSaid((m) => ({ ...m, [id]: { says: b.data.note } }))
       await load()
@@ -951,6 +983,7 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
 
   return (
     <div className="space-y-4">
+      {check.dialog}
       <p className="max-w-[70ch] text-[13px] text-etyme-muted">{data?.note}</p>
 
       {/* Who runs payments, where this desk does not. What would go and
@@ -964,8 +997,9 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
 
       {desk.mayRun && (
       <div className="flex flex-wrap items-center gap-3">
-        <span className="stat-label">Paying on</span>
+        <label htmlFor="payment-run-paying-on" className="stat-label">Paying on</label>
         <input
+          id="payment-run-paying-on"
           type="date"
           className="rounded border border-etyme-rule bg-etyme-surface px-2 py-1 text-[13px]"
           value={payOn}
@@ -982,6 +1016,10 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
           It releases nothing. Somebody other than you has to approve it.
         </span>
       </div>
+      )}
+
+      {data?.runCheck && !data.runCheck.offered && data.runCheck.says && runs.some((r) => r.status === 'DRAFT') && (
+        <p className="text-[13px] text-etyme-ink" data-run-check-not-offered>{data.runCheck.says}</p>
       )}
 
       {said && (
@@ -1032,8 +1070,7 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
             ))}
           </ul>
           <p className="mt-2 text-[11px] text-etyme-faint">
-            An invoice receipt that silently misses a run is a supplier who telephones, and &ldquo;it
-            was not picked up&rdquo; is not an answer anybody can act on.
+            An invoice receipt that silently misses a run is a supplier who calls. &ldquo;Not picked up&rdquo; is no answer.
           </p>
         </div>
       )}
@@ -1083,6 +1120,8 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
                 )}
                 {r.createdBy && <span>assembled by {r.createdBy.name}</span>}
                 {r.approvedBy && <span>approved by {r.approvedBy.name}</span>}
+                {r.status === 'APPROVED' && r.checked && <span className="chip chip--verified" title="Approved after a fresh second check">checked</span>}
+                {r.held && <span className="chip chip--attention" title={r.held}>held: no second check</span>}
                 {r.paidAt && (
                   <span className="tabular-nums">
                     paid on {formatDay(r.paidAt)}
@@ -1136,13 +1175,13 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
                       Approve it
                     </button>
                   )}
-                  {r.status === 'APPROVED' && <DownloadRunFile runId={r.id} disabled={busy} />}
-                  {r.status === 'APPROVED' && <DownloadReceiptLines runId={r.id} disabled={busy} onOpenReceipts={onOpenReceipts} />}
-                  {r.status === 'APPROVED' && <ReceiptLineStates runId={r.id} />}
-                  {r.status === 'APPROVED' && !data?.payWaits && <AnswerFromYourSystem runId={r.id} onDone={() => void load()} />}
+                  {r.status === 'APPROVED' && !r.held && <DownloadRunFile runId={r.id} disabled={busy} />}
+                  {r.status === 'APPROVED' && !r.held && <DownloadReceiptLines runId={r.id} disabled={busy} onOpenReceipts={onOpenReceipts} />}
+                  {r.status === 'APPROVED' && !r.held && <ReceiptLineStates runId={r.id} />}
+                  {r.status === 'APPROVED' && !data?.payWaits && !r.held && <AnswerFromYourSystem runId={r.id} onDone={() => void load()} />}
                   {/* No Mark it paid or confirmation where the company still waits
                       for a verified Owner: the page's own line says why, with its link. */}
-                  {r.status === 'APPROVED' && !data?.payWaits && (
+                  {r.status === 'APPROVED' && !r.held && !data?.payWaits && (
                     <ConfirmRunPaid
                       runId={r.id}
                       onDone={(summary) => {
@@ -1151,7 +1190,7 @@ function PaymentRuns({ currency, desk, onOpenReceipts }: { currency: string; des
                       }}
                     />
                   )}
-                  {r.status === 'APPROVED' && !data?.payWaits && (
+                  {r.status === 'APPROVED' && !r.held && !data?.payWaits && (
                     <MarkRunPaid
                       runId={r.id}
                       disabled={busy}

@@ -170,7 +170,7 @@ built, every release check, every walk and every deploy.
 | 152 | Corvane is back as the demo company; the Learn AI header tab and tile links — 2026-12-02 | 471 | [152-corvane-back-learnai-tab-and-tiles-2026-12-02.md](152-corvane-back-learnai-tab-and-tiles-2026-12-02.md) |
 | 153 | Item 0: every public page on one grid, and Pax's rulings — 2026-12-03 | 329 | [153-item0-public-pages-rulings-2026-12-03.md](153-item0-public-pages-rulings-2026-12-03.md) |
 | 154 | Course QA round 1: fix it all — 2026-12-03 | 414 | [154-course-qa-round-1-2026-12-03.md](154-course-qa-round-1-2026-12-03.md) |
-| 155 | Pricing: the hiring firm's record is free, suppliers pay; Learn AI free for the first 100 — 2026-12-04 | 287 | [155-pricing-supply-side-and-learnai-offer-2026-12-04.md](155-pricing-supply-side-and-learnai-offer-2026-12-04.md) |
+| 155 | Pricing: the hiring firm's record is free, suppliers pay; Learn AI free for the first 100 — 2026-12-04 | 523 | [155-pricing-supply-side-and-learnai-offer-2026-12-04.md](155-pricing-supply-side-and-learnai-offer-2026-12-04.md) |
 | 156 | The free compliance check is not an audit offer — 2026-12-04 | 235 | [156-compliance-check-is-not-an-audit-offer-2026-12-04.md](156-compliance-check-is-not-an-audit-offer-2026-12-04.md) |
 | 157 | Tenant pages become job board, bench and feed — 2026-12-04 | 916 | [157-tenant-pages-job-board-bench-feed-2026-12-04.md](157-tenant-pages-job-board-bench-feed-2026-12-04.md) |
 | 158 | A professional learning site, aligned with the main site — 2026-12-05 | 619 | [158-professional-learning-site-aligned-with-the-main-site-2026-12-05.md](158-professional-learning-site-aligned-with-the-main-site-2026-12-05.md) |
@@ -184,8 +184,46 @@ built, every release check, every walk and every deploy.
 | 166 | Internal pages: less text, drawn first, real data — 2026-12-06 | 274 | [166-internal-pages-less-text-drawn-first-real-data-2026-12-06.md](166-internal-pages-less-text-drawn-first-real-data-2026-12-06.md) |
 | 167 | Tenant pages: beautiful, any branding, editable with AI — 2026-12-06 | 349 | [167-tenant-pages-beautiful-any-branding-editable-with-ai-2026-12-06.md](167-tenant-pages-beautiful-any-branding-editable-with-ai-2026-12-06.md) |
 | 168 | LearnAI as a complete course: Sharath's answers — 2026-12-06 | 322 | [168-learnai-complete-course-answers-2026-12-06.md](168-learnai-complete-course-answers-2026-12-06.md) |
+| 169 | Pricing: the complete flow (supersedes 155's copy and 163) — 2026-12-06 | 836 | [169-pricing-complete-flow-2026-12-06.md](169-pricing-complete-flow-2026-12-06.md) |
 | 170 | Three doors: agency, vendor portal, resume portal — 2026-12-06 | 520 | [170-three-doors-agency-vendor-portal-resume-2026-12-06.md](170-three-doors-agency-vendor-portal-resume-2026-12-06.md) |
 | 171 | Founder course: the workbook engine and three doors — 2026-12-06 | 276 | [171-founder-course-workbook-engine-2026-12-06.md](171-founder-course-workbook-engine-2026-12-06.md) |
 | 172 | Feature map, saved checks, and the defect rule — 2026-12-06 | 349 | [172-feature-map-saved-checks-defect-rule-2026-12-06.md](172-feature-map-saved-checks-defect-rule-2026-12-06.md) |
 | 173 | The validation pipeline — 2026-12-06 | 179 | [173-the-validation-pipeline-2026-12-06.md](173-the-validation-pipeline-2026-12-06.md) |
 | 174 | A tenant's address is always its own door — 2026-12-07 | 469 | [174-a-tenant-address-is-always-its-own-door-2026-12-07.md](174-a-tenant-address-is-always-its-own-door-2026-12-07.md) |
+| 175 | Pricing, the adopted spec, and Sharath's three rulings — 2026-12-07 | 2231 | [175-pricing-adopted-spec-2026-12-07.md](175-pricing-adopted-spec-2026-12-07.md) |
+| 176 | Partner profit share, and implementation kept separate — 2026-12-07 | 248 | [176-partner-profit-share-and-implementation-2026-12-07.md](176-partner-profit-share-and-implementation-2026-12-07.md) |
+| 177 | The billing module and Etyme's own books — 2026-12-07 | 544 | [177-billing-module-and-etymes-books-2026-12-07.md](177-billing-module-and-etymes-books-2026-12-07.md) |
+| 179 | The tenant door, rebuilt in three layers — 2026-12-07 | 330 | [179-the-tenant-door-rebuilt-in-three-layers-2026-12-07.md](179-the-tenant-door-rebuilt-in-three-layers-2026-12-07.md) |
+| 180 | LearnAI flow rulings, and the flow lead as a proposing reviewer — 2026-12-07 | 324 | [180-learnai-flow-rulings-and-the-flow-reviewer-2026-12-07.md](180-learnai-flow-rulings-and-the-flow-reviewer-2026-12-07.md) |
+| 181 | The Trainings module: design and rulings — 2026-12-07 | 1666 | [181-trainings-module-design-draft-2026-12-07.md](181-trainings-module-design-draft-2026-12-07.md) |
+| 182 | Plugins live under Settings, like connectors — 2026-12-07 | 165 | [182-plugins-under-settings-like-connectors-2026-12-07.md](182-plugins-under-settings-like-connectors-2026-12-07.md) |
+| 183 | The Websites module: requirements, conflicts resolved — 2026-12-07 | 546 | [183-websites-module-requirements-2026-12-07.md](183-websites-module-requirements-2026-12-07.md) |
+| 184 | The Pods module: requirements, conflicts resolved — 2026-12-07 | 434 | [184-pods-module-requirements-2026-12-07.md](184-pods-module-requirements-2026-12-07.md) |
+| 185 | Jobs and pods run on matching and submission, not a marketplace — 2026-12-07 | 283 | [185-jobs-and-pods-run-on-matching-not-a-marketplace-2026-12-07.md](185-jobs-and-pods-run-on-matching-not-a-marketplace-2026-12-07.md) |
+| 186 | Employer of record: a draft for Sharath's ruling — 2026-12-07 | 354 | [186-employer-of-record-draft-2026-12-07.md](186-employer-of-record-draft-2026-12-07.md) |
+| 187 | Screen by screen: every tested transaction is clicked, never written — 2026-12-07 | 355 | [187-screen-by-screen-testing-2026-12-07.md](187-screen-by-screen-testing-2026-12-07.md) |
+| 188 | Build and release every day; contracts are independent sell and buy, joined by a master — 2026-12-07 | 308 | [188-build-and-release-every-day-2026-12-07.md](188-build-and-release-every-day-2026-12-07.md) |
+| 189 | The pricing model is settled: fee on payment, absorb, day 61 — 2026-12-08 | 556 | [189-pricing-model-settled-2026-12-08.md](189-pricing-model-settled-2026-12-08.md) |
+| 190 | Pax is retired for now; the owner works with Forge directly — 2026-12-08 | 113 | [190-pax-retired-owner-works-with-forge-2026-12-08.md](190-pax-retired-owner-works-with-forge-2026-12-08.md) |
+| 191 | The Dec 20 first release is frozen — 2026-12-08 | 336 | [191-dec-20-first-release-frozen-2026-12-08.md](191-dec-20-first-release-frozen-2026-12-08.md) |
+| 192 | E-signature is a hybrid, chosen by each company — 2026-12-08 | 30 | [192-e-signature-hybrid-2026-12-08.md](192-e-signature-hybrid-2026-12-08.md) |
+| 193 | Code mind map and duplication register — 2026-12-08 | 20 | [193-code-mind-map-and-duplication-register-2026-12-08.md](193-code-mind-map-and-duplication-register-2026-12-08.md) |
+| 194 | Show the front end; walks are real transactions — 2026-12-08 | 25 | [194-show-the-front-end-and-transaction-walks-2026-12-08.md](194-show-the-front-end-and-transaction-walks-2026-12-08.md) |
+| 195 | Documentation ships with the work — 2026-12-08 | 20 | [195-documentation-ships-with-the-work-2026-12-08.md](195-documentation-ships-with-the-work-2026-12-08.md) |
+| 196 | Delivery (COGS) on the sales side, GR/IR on the PO side — 2026-12-09 | 30 | [196-delivery-cogs-and-gr-ir-postings-2026-12-09.md](196-delivery-cogs-and-gr-ir-postings-2026-12-09.md) |
+| 197 | Postings carry their assignment; three views of one ledger — 2026-12-09 | 30 | [197-postings-carry-their-assignment-three-views-2026-12-09.md](197-postings-carry-their-assignment-three-views-2026-12-09.md) |
+| 198 | A week across two months is billed by day — 2026-12-09 | 14 | [198-a-week-across-two-months-2026-12-09.md](198-a-week-across-two-months-2026-12-09.md) |
+| 199 | One accrual ledger; cash basis is a view of it — 2026-12-09 | 15 | [199-accrual-books-cash-view-2026-12-09.md](199-accrual-books-cash-view-2026-12-09.md) |
+| 200 | W-2 wages accrue on the buy side; the sales order only charges the customer — 2026-12-09 | 25 | [200-w2-wages-accrue-on-the-buy-side-2026-12-09.md](200-w2-wages-accrue-on-the-buy-side-2026-12-09.md) |
+| 201 | Unbilled revenue is the timesheet's "inventory"; milestones hold cost as WIP — 2026-12-09 | 17 | [201-unbilled-is-the-inventory-wip-for-milestones-2026-12-09.md](201-unbilled-is-the-inventory-wip-for-milestones-2026-12-09.md) |
+| 202 | Employers own the money side of compliance — 2026-12-09 | 19 | [202-employers-own-the-money-side-of-compliance-2026-12-09.md](202-employers-own-the-money-side-of-compliance-2026-12-09.md) |
+| 203 | The accounting framework: one ledger, company rules on top — 2026-12-09 | 32 | [203-the-accounting-framework-2026-12-09.md](203-the-accounting-framework-2026-12-09.md) |
+| 204 | A setup advisor recommends each company setting — 2026-12-09 | 28 | [204-setup-advisor-recommends-settings-2026-12-09.md](204-setup-advisor-recommends-settings-2026-12-09.md) |
+| 205 | Build all the first release needs; no hypercare backlog — 2026-12-09 | 20 | [205-build-the-whole-first-release-no-hypercare-2026-12-09.md](205-build-the-whole-first-release-no-hypercare-2026-12-09.md) |
+| 206 | One door to send papers to an outside professional — 2026-12-09 | 49 | [206-one-door-to-send-papers-to-an-outside-professional-2026-12-09.md](206-one-door-to-send-papers-to-an-outside-professional-2026-12-09.md) |
+| 207 | A start waits on the whole I-9, education and work experience — 2026-12-10 | 49 | [207-start-waits-on-i9-education-and-experience-2026-12-10.md](207-start-waits-on-i9-education-and-experience-2026-12-10.md) |
+| 208 | Open items and clearing for AP and AR; dunning — 2026-12-10 | 46 | [208-open-items-and-clearing-ap-ar-dunning-2026-12-10.md](208-open-items-and-clearing-ap-ar-dunning-2026-12-10.md) |
+| 209 | Pax's answers to twelve build questions — 2026-12-10 | 46 | [209-pax-answers-twelve-build-questions-2026-12-10.md](209-pax-answers-twelve-build-questions-2026-12-10.md) |
+| 210 | The Dec 10 requirements pack, deployed on green — 2026-12-10 | 40 | [210-requirements-pack-dec-10-deploy-on-green-2026-12-10.md](210-requirements-pack-dec-10-deploy-on-green-2026-12-10.md) |
+| 211 | The candidate profile restored from the 2017 code, with onboarding, before the deploy — 2026-12-10 | 49 | [211-candidate-profile-from-2017-and-onboarding-before-deploy-2026-12-10.md](211-candidate-profile-from-2017-and-onboarding-before-deploy-2026-12-10.md) |
+| 212 | Search terms and NAICS codes on candidates and companies — 2026-12-11 | 49 | [212-search-terms-and-naics-on-candidates-and-companies-2026-12-11.md](212-search-terms-and-naics-on-candidates-and-companies-2026-12-11.md) |

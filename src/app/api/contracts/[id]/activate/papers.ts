@@ -14,6 +14,8 @@ import { mayRecordCheck } from '@/lib/attestation'
 import { desksHolding } from '@/lib/permissions'
 import { seatedWhoMay, notYourButton } from '@/lib/refusal-words'
 import { seatedRoles } from './gate'
+import { startWaitsOnFor } from './start-facts'
+import type { StartBlockKey } from './start-waits-on'
 
 /** The facts of the placement the papers are read against. */
 export interface StartPapersFor {
@@ -93,7 +95,19 @@ export async function startPapers(contract: StartPapersFor): Promise<ReturnType<
       }
     }),
   }))
-  return contractClearance({
+  const extras = await lineExtras({ sellContractId: contract.id })
+  const rule = await startWaitsOnFor(contract, now)
+  // Decision 207, the federal rule ("Federal rule wins"): Section 1 on file
+  // opens the start and Section 2 follows within three business days. The
+  // clearance reads an I-9 nobody has examined as missing, so inside that
+  // window the form is handed to it as held; once Section 2 lapses the
+  // start rule blocks on its own (P4 review, 2026-12-10: a start with
+  // Section 1 recorded was still refused for the whole I-9).
+  // Held as the I-9 and as the right to work it stands for (the clearance's
+  // own alias), and only where this line asks for an I-9 at all: a line
+  // whose work country asks another paper is read as written.
+  const I9_OPEN = ['I9_EVERIFY', 'RIGHT_TO_WORK'].map((key) => ({ key, expiresAt: null, accepted: true }))
+  const judge = (i9Open: boolean) => contractClearance({
     personName: contract.person.name,
     personVerifications,
     supplierName: supplier?.name ?? 'the supplier',
@@ -122,8 +136,49 @@ export async function startPapers(contract: StartPapersFor): Promise<ReturnType<
     // or a code of conduct and nothing at activation would read it. A
     // requirement a client typed and nobody enforces is worse than one
     // it was never offered.
-    ...(await lineExtras({ sellContractId: contract.id })),
+    ...extras,
+    extraHeld: [...(extras.extraHeld ?? []), ...(i9Open ? I9_OPEN : [])],
   })
+  const asWritten = judge(false)
+  const clearance = rule.i9Section2Open && asWritten.blocking.some((b) => b.key === 'I9_EVERIFY') ? judge(true) : asWritten
+  return withStartRule(clearance, rule)
+}
+
+/** The keys the start rule adds to the clearance. */
+export const START_RULE_KEYS: ReadonlySet<string> = new Set<StartBlockKey>([
+  'I9_SECTION_1', 'I9_SECTION_2_LAPSED', 'BACKGROUND_CHECK_MISSING', 'BACKGROUND_CHECK_UNDECIDED', 'BACKGROUND_CHECK_DECLINED', 'DEGREE', 'EXPERIENCE',
+])
+
+const LABEL: Record<StartBlockKey, string> = {
+  I9_SECTION_1: 'I-9 Section 1',
+  I9_SECTION_2_LAPSED: 'I-9 Section 2',
+  BACKGROUND_CHECK_MISSING: 'Background check',
+  BACKGROUND_CHECK_UNDECIDED: 'Background check',
+  BACKGROUND_CHECK_DECLINED: 'Background check',
+  DEGREE: 'Degree',
+  EXPERIENCE: 'Work experience',
+}
+
+/**
+ * Decision 207: what the start rule holds, added to the clearance so the
+ * Activate press and its panel read one verdict. A missing I-9 the
+ * clearance already blocks on is not said twice.
+ */
+export function withStartRule<C extends { outcome: string; says: string; blocking: { key: string }[]; items: unknown[] }>(
+  clearance: C,
+  rule: { blocks: { key: StartBlockKey; says: string }[] },
+): C {
+  const i9Held = !clearance.blocking.some((b) => b.key === 'I9_EVERIFY')
+  const blocks = rule.blocks.filter((b) => i9Held || b.key !== 'I9_SECTION_1')
+  if (blocks.length === 0) return clearance
+  const items = blocks.map((b) => ({
+    key: b.key, label: LABEL[b.key], required: true, state: 'NEEDED' as const, note: b.says, hint: b.says, blocks: true,
+  }))
+  const says = [clearance.outcome === 'BLOCK' ? clearance.says : null, ...blocks.map((b) => b.says)].filter(Boolean).join(' ')
+  // Each start-rule sentence carries its own door; a warning's fix ("or
+  // activate with a reason") would contradict a block.
+  const fix = clearance.outcome === 'BLOCK' ? (clearance as { fix?: string | null }).fix ?? null : null
+  return { ...clearance, outcome: 'BLOCK', says, fix, blocking: [...clearance.blocking, ...items], items: [...clearance.items, ...items] }
 }
 
 /**

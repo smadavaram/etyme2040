@@ -168,6 +168,8 @@ export interface InvoiceLineFacts {
   expenseId?: string | null
   /** A milestone line: no hours, the client's acceptance is the receipt. */
   milestoneId?: string | null
+  /** A one-time charge line: no hours, the charge on its sales order is the receipt. */
+  orderChargeId?: string | null
   personName: string
   hours: number
   rateCents: number
@@ -184,6 +186,15 @@ export interface InvoiceLineFacts {
    * it always was.
    */
   premiumCents?: number | null
+  /** The sell line it bills, where known (decision 198). */
+  sellContractId?: string | null
+  /**
+   * The days of the week this line bills. A week across a month end is
+   * two lines with different service periods (decision 198); absent means
+   * the whole week.
+   */
+  servicePeriodStart?: Date | null
+  servicePeriodEnd?: Date | null
 }
 
 /** The receipt behind an expense line. */
@@ -219,6 +230,27 @@ export interface MilestoneFacts {
   /** ACCEPTED before it was billed; INVOICED once it has been. */
   status: string
   amountCents: number
+}
+
+/**
+ * The receipt behind a one-time charge line: the charge as it stands on
+ * its sales order (lib/money/one-time-charge). The line bills exactly
+ * that amount, on a bill drawn on that order, and no other.
+ */
+export interface ChargeFacts {
+  id: string
+  /** The amount on the sales order, in minor units. */
+  amountCents: number
+  /** The order the charge is on. */
+  orderId: string
+  /** What it is for, for the sentence. */
+  description?: string
+  /**
+   * Set where the check is read for the firm paying and that firm has
+   * not agreed the charge: the sentence that holds it. A supplier's own
+   * line on an order is not the payer's acceptance of it.
+   */
+  notAgreedSays?: string | null
 }
 
 export interface TimesheetFacts {
@@ -276,6 +308,8 @@ export interface MatchInput {
   expenses?: Record<string, ExpenseFacts>
   /** Receipts for milestone lines, by milestone id. */
   milestones?: Record<string, MilestoneFacts>
+  /** Receipts for one-time charge lines, by charge id. */
+  charges?: Record<string, ChargeFacts>
   po: PurchaseOrderFacts | null
   /** True when this client requires a PO before anything can be paid. */
   poRequired: boolean
@@ -413,7 +447,21 @@ export function threeWayMatch(input: MatchInput): MatchResult {
   // no receipt.
   const expenses = input.expenses ?? {}
   const milestones = input.milestones ?? {}
+  // A one-time charge line is witnessed by the charge on the sales order
+  // this bill is drawn on, for exactly the amount the order says. Why it
+  // is not, in a sentence, or null where it is.
+  const charges = input.charges ?? {}
+  const chargeSays = (l: InvoiceLineFacts): string | null => {
+    if (!l.orderChargeId) return null
+    const c = charges[l.orderChargeId]
+    if (!c) return 'A one-time charge on this bill is not on any sales order.'
+    const named = c.description ? `One-time charge “${c.description}”` : 'A one-time charge'
+    if (!po || c.orderId !== po.id) return `${named} is on another sales order than the one this bill is drawn on.`
+    if (c.amountCents !== l.amountCents) return `${named} is ${money(c.amountCents)} on its sales order and ${money(l.amountCents)} on this bill.`
+    return c.notAgreedSays ?? null
+  }
   const unreceipted = lines.filter(l => {
+    if (l.orderChargeId) return chargeSays(l) !== null
     if (l.milestoneId) {
       const m = milestones[l.milestoneId]
       return !m || !['ACCEPTED', 'INVOICED'].includes(m.status) || m.amountCents !== l.amountCents
@@ -430,11 +478,17 @@ export function threeWayMatch(input: MatchInput): MatchResult {
     return !ts || ts.status !== 'APPROVED'
   })
   const expenseLines = lines.filter(l => l.expenseId || l.milestoneId).length
-  const said = unreceipted.flatMap(l => (input.receiptSays?.[l.id] ? [input.receiptSays[l.id]] : []))
+  const chargeLines = lines.filter(l => l.orderChargeId).length
+  const said = unreceipted.flatMap(l => {
+    const says = input.receiptSays?.[l.id] ?? chargeSays(l)
+    return says ? [says] : []
+  })
   checks.push(unreceipted.length === 0
     ? {
         code: 'RECEIPT', outcome: 'PASS',
-        reason: expenseLines
+        reason: chargeLines
+          ? `${allLines(lines.length)} backed by an approved timesheet, an accepted expense, an accepted milestone or a one-time charge on its sales order`
+          : expenseLines
           ? `${allLines(lines.length)} backed by an approved timesheet, an accepted expense or an accepted milestone`
           : `${allLines(lines.length)} backed by an approved timesheet`,
       }
@@ -453,30 +507,50 @@ export function threeWayMatch(input: MatchInput): MatchResult {
   // Two ways it goes wrong: the same timesheet twice on this invoice, or a
   // timesheet already billed on another. The database blocks the second via
   // a unique constraint; this reports it in words rather than a 500.
-  const seen = new Map<string, number>()
-  for (const l of lines) {
-    if (l.timesheetId) seen.set(l.timesheetId, (seen.get(l.timesheetId) ?? 0) + 1)
+  // Decision 198: one week across a month end is two lines, one per
+  // month, with different service periods. It is billed twice only when
+  // the same week, on the same sell line, bills overlapping days twice.
+  // A line with no service period bills the whole week.
+  const overlaps = (a: InvoiceLineFacts, b: InvoiceLineFacts) => {
+    const aFrom = a.servicePeriodStart?.getTime() ?? -Infinity
+    const aTo = a.servicePeriodEnd?.getTime() ?? Infinity
+    const bFrom = b.servicePeriodStart?.getTime() ?? -Infinity
+    const bTo = b.servicePeriodEnd?.getTime() ?? Infinity
+    return aFrom <= bTo && bFrom <= aTo
   }
-  const repeatedHere = [...seen.entries()].filter(([, n]) => n > 1).map(([id]) => id)
+  const repeated = new Set<string>()
+  lines.forEach((a, i) => {
+    if (!a.timesheetId) return
+    for (const b of lines.slice(i + 1)) {
+      if (b.timesheetId === a.timesheetId
+        && (a.sellContractId ?? null) === (b.sellContractId ?? null)
+        && overlaps(a, b)) repeated.add(a.timesheetId)
+    }
+  })
+  const repeatedHere = [...repeated]
   const billedElsewhere = lines.filter(l => {
     const ts = l.timesheetId ? timesheets[l.timesheetId] : null
     return ts?.alreadyBilledOnInvoiceId && ts.alreadyBilledOnInvoiceId !== invoice.id
   })
   // An expense or a milestone named twice on one invoice is the same
   // mistake as a week named twice.
-  const repeatedSums = (key: 'expenseId' | 'milestoneId') => {
+  const repeatedSums = (key: 'expenseId' | 'milestoneId' | 'orderChargeId') => {
     const n = new Map<string, number>()
     for (const l of lines) if (l[key]) n.set(l[key]!, (n.get(l[key]!) ?? 0) + 1)
     return [...n.values()].filter(c => c > 1).length
   }
   const sumsTwice = repeatedSums('expenseId') + repeatedSums('milestoneId')
-  checks.push(repeatedHere.length === 0 && billedElsewhere.length === 0 && sumsTwice === 0 && !input.heldElsewhere
+  // A one-time charge is billed once: twice on one bill is twice.
+  const chargesTwice = repeatedSums('orderChargeId')
+  checks.push(repeatedHere.length === 0 && billedElsewhere.length === 0 && sumsTwice === 0 && chargesTwice === 0 && !input.heldElsewhere
     ? { code: 'DUPLICATE', outcome: 'PASS', reason: 'No timesheet is billed more than once' }
     : {
         code: 'DUPLICATE',
         outcome: 'FAIL',
         reason: input.heldElsewhere
           ? input.heldElsewhere
+          : chargesTwice > 0 && sumsTwice === 0 && repeatedHere.length === 0 && billedElsewhere.length === 0
+          ? `${chargesTwice} one-time charge${chargesTwice === 1 ? ' appears' : 's appear'} on more than one line of this invoice`
           : sumsTwice > 0 && repeatedHere.length === 0 && billedElsewhere.length === 0
           ? `${sumsTwice} expense${sumsTwice === 1 ? ' or milestone appears' : 's or milestones appear'} on more than one line of this invoice`
           : repeatedHere.length > 0
@@ -589,19 +663,27 @@ export function threeWayMatch(input: MatchInput): MatchResult {
   }
 
   // ── QUANTITY — do billed hours equal approved hours? ──
+  // Decision 198: one week may sit on a bill as two lines, its own month's
+  // days and an earlier month's, so the hours checked are the week's lines
+  // added together against what was approved for the days they bill.
+  const billedOnWeek = new Map<string, number>()
+  for (const l of lines) {
+    if (l.timesheetId) billedOnWeek.set(l.timesheetId, (billedOnWeek.get(l.timesheetId) ?? 0) + Number(l.hours))
+  }
   const wrongHours = lines.filter(l => {
     const ts = l.timesheetId ? timesheets[l.timesheetId] : null
-    return ts && !hoursEqual(l.hours, ts.approvedHours)
+    return ts && !hoursEqual(Math.round(billedOnWeek.get(l.timesheetId!)! * 100) / 100, ts.approvedHours)
   })
   checks.push(wrongHours.length === 0
     ? { code: 'QUANTITY', outcome: 'PASS', reason: 'Billed hours match the hours approved' }
     : {
         code: 'QUANTITY',
         outcome: 'FAIL',
-        reason: wrongHours.map(l => {
+        // Said once per week, however many lines it sits on.
+        reason: [...new Set(wrongHours.map(l => {
           const ts = timesheets[l.timesheetId!]
-          return `${l.personName}: billed ${l.hours}h, approved ${ts.approvedHours}h`
-        }).join('; '),
+          return `${l.personName}: billed ${Math.round(billedOnWeek.get(l.timesheetId!)! * 100) / 100}h, approved ${ts.approvedHours}h`
+        }))].join('; '),
         lines: wrongHours.map(l => l.id),
       })
 
@@ -636,7 +718,7 @@ export function threeWayMatch(input: MatchInput): MatchResult {
     Math.round(l.hours * l.rateCents) + (l.premiumCents ?? 0)
 
   const badMath = lines.filter(l =>
-    !l.expenseId && !l.milestoneId && Math.abs(extensionOf(l) - l.amountCents) > EXTENSION_TOLERANCE_CENTS
+    !l.expenseId && !l.milestoneId && !l.orderChargeId && Math.abs(extensionOf(l) - l.amountCents) > EXTENSION_TOLERANCE_CENTS
   )
   checks.push(badMath.length === 0
     ? { code: 'EXTENSION', outcome: 'PASS', reason: 'Every line multiplies out correctly' }

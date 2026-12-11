@@ -82,6 +82,18 @@ import { describeCompanies, describePeople, type OwnerWords } from '@/lib/seed-o
 type Db = PrismaClient | Prisma.TransactionClient
 
 /** What the caller has to type. A sentence, so it cannot be sent by accident. */
+/** Sources only lib/money/ledger-events books under; never taken as seed. */
+export const PRODUCT_LEDGER_SOURCES = new Set(['PAYMENT', 'PAYMENT_RUN', 'CREDIT_NOTE', 'VENDOR_BILL', 'PAYROLL'])
+
+/**
+ * Sources both the product and the seed book under, since record 196: a
+ * bill sent (INVOICE) and an acceptance or its reversal (TIMESHEET,
+ * REVERSAL), each keyed on the record it books. Such an entry is taken as
+ * the seed's only where that record is a seed record being deleted, never
+ * by its source.
+ */
+export const SHARED_LEDGER_SOURCES = new Set(['INVOICE', 'TIMESHEET', 'REVERSAL'])
+
 export const CLEANUP_PHRASE = 'delete seed rows outside the demo world'
 
 // ── The markers, each exactly what a seed wrote ──────────────────────
@@ -260,18 +272,19 @@ export async function planCleanup(db: Db = prisma): Promise<CleanupPlan> {
 
   // ── Journal entries ───────────────────────────────────────────────
   //
-  // No product path writes a journal entry, a journal line or a ledger
-  // account: the seed is the only writer in the codebase, and
-  // `__tests__/invariants/seed-cleanup.test.ts` fails the day that stops
-  // being true, because on that day "in a real firm's books" stops being
-  // a marker. Each entry is also checked against the key the seed wrote
-  // it under, so an entry that does not match is held and said.
+  // Two writers book entries: the seed, and the product's money events
+  // (lib/money/ledger-events: payments, credit notes, receipts, payment
+  // runs). Where an entry sits is therefore no marker. The key is: each
+  // entry is checked against the key the seed wrote it under, the
+  // product's own sources are refused outright, and an entry that does
+  // not match is held and said. `__tests__/invariants/seed-cleanup.test.ts`
+  // names both writers and fails on a third.
   const entries = await db.journalEntry.findMany({
     where: { companyId: { notIn: [...demo] } },
     select: { id: true, companyId: true, source: true, sourceId: true, exportedAt: true, exportedTo: true, reverses: { select: { id: true } } },
     orderBy: { id: 'asc' },
   })
-  const sourceIds = entries.map((e) => e.sourceId).filter((s): s is string => !!s)
+  const sourceIds = entries.map((e) => e.sourceId?.replace(/^gr:/, '')).filter((s): s is string => !!s)
   const [postings, invoices, payments] = await Promise.all([
     db.orderPosting.findMany({ where: { id: { in: sourceIds } }, select: { id: true, source: true } }),
     db.invoice.findMany({ where: { id: { in: sourceIds } }, select: { id: true } }),
@@ -283,10 +296,13 @@ export async function planCleanup(db: Db = prisma): Promise<CleanupPlan> {
   const seedKey = (e: { source: string; sourceId: string | null }) => {
     const s = e.sourceId
     if (!s) return false
+    // The product's own bookings (lib/money/ledger-events) are never the seed's.
+    if (PRODUCT_LEDGER_SOURCES.has(e.source)) return false
     if (e.source === 'INVOICE' && invoiceIds.has(s)) return true
     if (e.source === 'MANUAL' && paymentIds.has(s)) return true
     if (e.source === 'REVERSAL' && s.startsWith('credit:')) return true
-    return postingSource.get(s) === e.source
+    // An acceptance's goods receipt in the buyer's books is keyed `gr:<posting>`.
+    return postingSource.get(s.replace(/^gr:/, '')) === e.source
   }
   const takenEntries = new Set<string>()
   for (const e of entries) {
@@ -361,7 +377,7 @@ export async function planCleanup(db: Db = prisma): Promise<CleanupPlan> {
       created % DAY === 0 &&
       run.scheduledFor.getTime() - created === RUN_LEAD_MS &&
       run.items.length > 0 &&
-      run.items.every((i) => i.remittance === `${i.vendorBill.number} — ${i.vendorBill.vendorCompany.name}`)
+      run.items.every((i) => i.vendorBill != null && i.remittance === `${i.vendorBill.number} — ${i.vendorBill.vendorCompany.name}`)
     if (!marked) continue
     if (run.status !== 'APPROVED' || run.paidAt) {
       kinds.paymentRuns.held.push({ id: run.id, why: `Somebody has acted on it since: it is ${run.status.toLowerCase()}.` })

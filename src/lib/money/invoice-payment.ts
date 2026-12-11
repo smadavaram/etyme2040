@@ -1,10 +1,14 @@
+import { settleFlowFee } from '@/lib/money/flow-fee-db'
 import { needsVerifiedOwnerAt } from '@/lib/owner-proof'
 import type { Prisma } from '@prisma/client'
+import type { PaymentPath } from '@/lib/gl'
 import { emit, type EmitParams } from '@/lib/events'
 import { fromUnits } from '@/lib/money-display'
-import { fromPrismaDecimal, toDecimal } from '@/lib/money'
+import { columnRefuses, fromPrismaDecimal, toDecimal, wholeForColumn } from '@/lib/money'
 import { partiesOf } from '@/lib/money/invoice-parties'
 import { mayPayFirm } from '@/lib/setup-gates'
+import { bookEvent, billReceivedKey } from '@/lib/money/ledger-events'
+import { appliedCreditsMinor, owedAfterCredits } from '@/lib/money/whole-cents'
 import type { ItemKey } from '@/lib/setup-checklist'
 import { tellPaidOrReport, type PaidFacts } from '@/lib/money/paid-notice'
 import { closeChaseOnPayment } from '@/lib/money/money-owed-chase'
@@ -75,6 +79,14 @@ export interface InvoicePaymentInput {
    * by … at …" — a seated payment's trail, or the twin's rule cited.
    */
   reason?: string | null
+  /**
+   * Where the bill is paid as a line of a payment run (decision 205 item 2):
+   * the line, how the run's money leaves, and the day it left. The payer's
+   * books then read Dr 2100 / Cr 1210 Bank clearing keyed on the line, and
+   * the bank's confirmation Dr 1210 / Cr 1200, exactly as a typed-in
+   * receipt's run line. The client's own system posts no cash entry.
+   */
+  run?: { runItemId: string; path: PaymentPath; paidAt: Date } | null
 }
 
 export type InvoicePaymentRefusal = {
@@ -138,6 +150,7 @@ export async function recordInvoicePayment(
       paid: true,
       status: true,
       currency: true,
+      creditNotes: { select: { amount: true, appliedAt: true } },
       engagement: { select: { msa: { select: { vendorId: true, clientId: true } } } },
       workOrder: { select: { issuedById: true, issuedToId: true } },
       invoiceLines: {
@@ -170,6 +183,15 @@ export async function recordInvoicePayment(
   if (invoice.status === 'CANCELLED') {
     return { ok: false, code: 'INVALID_STATE', says: `Cannot record payment on a cancelled ${doc}` }
   }
+  if (invoice.status === 'VOID') {
+    return {
+      ok: false,
+      code: 'INVALID_STATE',
+      says: `${Doc} ${invoice.number} was voided, so it takes no payment. Record the payment against the bill that replaced it.`,
+    }
+  }
+  const columnSays = columnRefuses(currency)
+  if (columnSays) return { ok: false, code: 'VALIDATION', says: columnSays }
   if (invoice.status === 'PAID') {
     return { ok: false, code: 'INVALID_STATE', says: `${Doc} is already fully paid` }
   }
@@ -206,7 +228,12 @@ export async function recordInvoicePayment(
 
   const totalCents = fromPrismaDecimal(invoice.total, currency).minor
   const paidCents = fromPrismaDecimal(invoice.paid, currency).minor
-  const owedCents = totalCents - paidCents
+  // An applied credit note is off the debt: the credited part is never
+  // paid (M7 review). The receivables book reads the same figure.
+  const creditedCents = appliedCreditsMinor(invoice.creditNotes ?? [], currency)
+  const { netMinor: netCents, owedMinor: owedCents } = owedAfterCredits({
+    totalMinor: totalCents, paidMinor: paidCents, creditedMinor: creditedCents,
+  })
   const money = (minor: number) => fromUnits(toDecimal({ minor, currency }), currency)
 
   if (owedCents <= 0) {
@@ -235,10 +262,34 @@ export async function recordInvoicePayment(
     }
   }
 
+  // Before the write, the bill row is locked, as the void and the credit
+  // note lock it, and asked again: a credit note applied a moment ago has
+  // changed what is owed, and this refuses rather than overpay (M7 review).
+  await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${invoiceId} FOR UPDATE`
+  const again = await tx.invoice.findUnique({
+    where: { id: invoiceId },
+    select: { paid: true, creditNotes: { select: { amount: true, appliedAt: true } } },
+  })
+  if (
+    !again ||
+    fromPrismaDecimal(again.paid, currency).minor !== paidCents ||
+    appliedCreditsMinor(again.creditNotes, currency) !== creditedCents
+  ) {
+    return {
+      ok: false,
+      code: 'INVALID_STATE',
+      says: `${Doc} ${invoice.number} was paid or changed while this was read. Nothing was written again.`,
+    }
+  }
+
   const newPaidCents = paidCents + amountCents
-  const status: 'PAID' | 'PARTIALLY_PAID' = newPaidCents >= totalCents ? 'PAID' : 'PARTIALLY_PAID'
+  const status: 'PAID' | 'PARTIALLY_PAID' = newPaidCents >= netCents ? 'PAID' : 'PARTIALLY_PAID'
+  // Numbers for the log and the event, as they always were; text for the
+  // Decimal columns, so no float reaches them (M1, whole cents).
   const amount = toDecimal({ minor: amountCents, currency })
   const newPaid = toDecimal({ minor: newPaidCents, currency })
+  const amountColumn = wholeForColumn(amountCents, currency)
+  const newPaidColumn = wholeForColumn(newPaidCents, currency)
 
   // Conditional on the figure it was read at, before anything else is
   // written: two presses at once (the receipt's page and the chat's Pay
@@ -247,8 +298,8 @@ export async function recordInvoicePayment(
   // payer's book never holds two payments for one balance and the supplier
   // is told once. The same guard the typed-in receipt's write keeps.
   const moved = await tx.invoice.updateMany({
-    where: { id: invoiceId, paid: invoice.paid, status: { notIn: ['PAID', 'CANCELLED'] } },
-    data: { paid: newPaid, status },
+    where: { id: invoiceId, paid: invoice.paid, status: { notIn: ['PAID', 'CANCELLED', 'VOID'] } },
+    data: { paid: newPaidColumn, status },
   })
   if (moved.count !== 1) {
     return {
@@ -261,7 +312,7 @@ export async function recordInvoicePayment(
   const payment = await tx.payment.create({
     data: {
       invoiceId,
-      amount,
+      amount: amountColumn,
       currency,
       method: method ?? null,
       reference: reference ?? null,
@@ -270,6 +321,7 @@ export async function recordInvoicePayment(
       // recorded it.
       payerCompanyId: billedTo.id,
       receivedByCompanyId: billedBy.id,
+      ...(input.run ? { receivedAt: input.run.paidAt } : {}),
       appliedAt: new Date(),
       appliedById,
     },
@@ -278,6 +330,40 @@ export async function recordInvoicePayment(
       receivedByCompany: { select: { name: true } },
     },
   })
+  // The cash on the books of the firm it landed with, on this transaction (M3).
+  await bookEvent(tx, {
+    kind: 'PAYMENT_RECEIVED', paymentId: payment.id, receivedByCompanyId: billedBy.id, payerCompanyId: billedTo.id,
+    amountCents, currency, receivedAt: payment.receivedAt, billNumber: invoice.number,
+  })
+  // And off the payer's payable, where the bill was booked on its books as
+  // an invoice receipt when it arrived (decision 205 item 1): Dr 2100 / Cr
+  // 1200, keyed apart from the receiver's entry on the same payment.
+  const payerReceipt = await tx.journalEntry.findUnique({
+    where: { source_sourceId: { source: 'VENDOR_BILL', sourceId: billReceivedKey(invoiceId) } },
+    select: { companyId: true, reverses: { select: { id: true } } },
+  })
+  if (payerReceipt && payerReceipt.companyId === billedTo.id && !payerReceipt.reverses) {
+    if (input.run) {
+      // Paid as a run line (decision 205 item 2): through 1210 on Etyme's
+      // bank file, cleared to cash by the bank's confirmation; nothing on
+      // the client's own system's path, whose answer marks it paid.
+      await bookEvent(tx, {
+        kind: 'RUN_LINE_PAID', runItemId: input.run.runItemId, payerCompanyId: billedTo.id,
+        amountCents, currency, paidAt: input.run.paidAt, receiptNumber: invoice.number, path: input.run.path,
+      })
+      if (input.run.path === 'ETYME_FILE') {
+        await bookEvent(tx, {
+          kind: 'BANK_CONFIRMED', confirmationKey: input.run.runItemId, companyId: billedTo.id,
+          amountCents, currency, confirmedAt: input.run.paidAt, ref: `bill ${invoice.number}`,
+        })
+      }
+    } else {
+      await bookEvent(tx, {
+        kind: 'RECEIPT_PAID', paymentId: `${payment.id}:payer`, payerCompanyId: billedTo.id,
+        amountCents, currency, paidAt: payment.receivedAt, receiptNumber: invoice.number,
+      })
+    }
+  }
 
   // Paid in full: the expenses that rode on this invoice are paid. When an
   // invoice falls due is its own `dueAt`; no cycle is completed here.
@@ -291,7 +377,7 @@ export async function recordInvoicePayment(
       action: 'PAYMENT_RECORDED',
       summary:
         `Payment of ${money(amountCents)} recorded on ${doc} ${invoice.number}. ` +
-        (status === 'PAID' ? `${Doc} now fully paid.` : `${money(totalCents - newPaidCents)} outstanding.`),
+        (status === 'PAID' ? `${Doc} now fully paid.` : `${money(netCents - newPaidCents)} outstanding.`),
       reason:
         input.reason ??
         `Recorded by ${recordedBy.personName} at ${recordedBy.companyName}, ${payer ? 'paying' : 'receiving'}`,
@@ -353,7 +439,7 @@ export async function recordInvoicePayment(
       currency,
       totalCents,
       paidCents: newPaidCents,
-      outstandingCents: totalCents - newPaidCents,
+      outstandingCents: netCents - newPaidCents,
     },
     doc,
     amountCents,
@@ -392,6 +478,12 @@ export async function emitInvoicePaid(
 ): Promise<{ id: string } | null> {
   if (!result.ok) return null
   await closeChaseOnPayment(result.invoice.id)
+  // Decision 175/189: the supplier's 2% flow fee settles from this payment,
+  // once per invoice, recorded for the monthly statement. Never fails the payment.
+  if (result.payment?.id) {
+    await settleFlowFee({ invoiceId: result.invoice.id, status: result.status, paymentId: result.payment.id })
+      .catch((err) => console.error('flow fee: settling from a payment failed', err))
+  }
   const [event] = await Promise.all([
     emit({ ...result.event, ...(actor ?? {}) }),
     result.notice ? tellPaidOrReport(result.notice, 'invoice payment') : Promise.resolve(0),

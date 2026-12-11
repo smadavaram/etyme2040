@@ -1,21 +1,23 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { USAGE_SAYS } from '@/lib/money/pricing'
+import { SEAT_TIERS } from '@/lib/money/pricing-flow'
+import { AFFILIATE_TERMS, PAYOUT_MINIMUM_CENTS } from '@/lib/money/affiliate-commission'
 import { COMPANY_PAGES, PRICING, copyOfCompanyPage } from '@/lib/public-site/company'
-import { CONSULTING_HOURLY_CENTS, dollars } from '@/lib/public-site/pricing-words'
-import { PRICE, homeBodyLines } from '@/lib/public-site/home-page-words'
+import { dollars } from '@/lib/public-site/pricing-words'
+import { PRICE, PLANS, homeBodyLines } from '@/lib/public-site/home-page-words'
 import { PUBLIC_PAGES } from '@/lib/public-site/pages'
 import { check, longSentences, namedCompanies } from '@/lib/positioning'
 import { countWords } from '@/lib/public-site/skeleton-words'
 
+/** Decision 210 (§1, 2026-12-10) superseded decision 169's copy on this page: the tiers by seats. */
 const words = () => {
   const c = copyOfCompanyPage(PRICING)
   return [...c.hero, ...c.body]
 }
 const text = () => words().join(' ')
 
-describe('The rate card page', () => {
+describe('The rate card page (decision 210)', () => {
   it('the rate card is a public page at /pricing, registered and mounted by a real file', () => {
     const p = PUBLIC_PAGES.find((x) => x.route === '/pricing')
     expect(p).toBeTruthy()
@@ -23,33 +25,46 @@ describe('The rate card page', () => {
     expect(COMPANY_PAGES).toContain(PRICING)
   })
 
-  it('the only dollar figure on the rate card is consulting, and no supplier or edition rate is stated (decision 155)', () => {
-    const found = text().match(/\$[\d,]+(?:\.\d{2})?/g) ?? []
-    expect(found).toEqual([dollars(CONSULTING_HOURLY_CENTS)])
+  it('every dollar figure on the rate card is read from the money modules', () => {
+    const found = [...new Set(text().match(/\$[\d,]+(?:\.\d{2})?/g) ?? [])].sort()
+    expect(found).toEqual([...SEAT_TIERS.map((t) => dollars(t.priceCents)), dollars(PAYOUT_MINIMUM_CENTS)].sort())
   })
 
-  it('agent actions say rates are published before metered billing begins', () => {
-    expect(text()).toContain(USAGE_SAYS)
-    expect(USAGE_SAYS).toBe('Metered per action; rates published before metered billing begins.')
+  it('the rate card states Tier 1 $49 up to 3 seats, Tier 2 $99 up to 10, Tier 3 $199 up to 25, after 60 free days, with no per-seat price and no Tier 4', () => {
+    expect(text()).toContain('Tier 1: $49 a month Up to 3 team seats.')
+    expect(text()).toContain('Tier 2: $99 a month Up to 10 team seats.')
+    expect(text()).toContain('Tier 3: $199 a month Up to 25 team seats.')
+    expect(text()).toContain('Free for 60 days')
+    expect(text()).not.toMatch(/Tier 4|\$499|a month each|per seat|Buyer: |Seller: /i)
   })
 
-  it('about 15% off usage for paying a year ahead, on usage only, and never a per-action price', () => {
-    expect(text()).toContain('About 15% off usage when you pay a year ahead. The discount is on usage only.')
-    const usage = PRICING.blocks.find((b) => b.id === 'usage')!.paragraphs!.join(' ')
-    expect(usage).not.toContain('$')
+  it('workers, clients and viewers are free, AI is a bundle bought in the app, and implementation is priced separately with no number', () => {
+    expect(text()).toContain('Workers, clients and viewers: free')
+    expect(text()).toContain('AI: prepaid bundles')
+    expect(text()).toContain('Implementation: priced separately')
+    expect(text()).toContain('Covers seats and access only. AI and implementation are extra.')
   })
 
-  it('consulting is $200 an hour', () => {
-    expect(text()).toContain('$200 an hour.')
+  it('every charge is a payment link and no card is kept', () => {
+    expect(text()).toContain('A payment link for every charge')
+    expect(text()).toContain('No card is kept on file.')
   })
 
-  it('the rate card says nothing about affiliates or commissions to refer', () => {
-    expect(text()).not.toMatch(/affiliate|referr|40%|20%/i)
+  it('the partner terms are the pack’s: 30% of net earnings for 24 months, then 15% while active, paid out from $50 (decision 210)', () => {
+    expect(text()).toContain('30% for 24 months')
+    expect(text()).toContain(`${AFFILIATE_TERMS.afterBp / 100}% after that`)
+    expect(text()).toContain('Of net earnings from a firm you bring.')
+    expect(text()).toContain('Paid out from $50')
   })
 
-  it('the rate card fits one screen and no sentence on it runs past twenty-five words', () => {
+  it('the rate card never says tokens, a platform fee, or SOC 2, and keeps no decision-155 line', () => {
+    expect(text()).not.toMatch(/token|platform fee|SOC 2|supply side|\$200 an hour|white.?label|resell/i)
+  })
+
+  it('the rate card fits one screen, in short lines with no paragraph blocks', () => {
     expect(countWords(words())).toBeLessThanOrEqual(200)
     expect(words().flatMap((l) => longSentences(l))).toEqual([])
+    expect(PRICING.blocks.every((b) => !b.paragraphs || b.paragraphs.length === 0)).toBe(true)
   })
 
   it('the rate card names the category first, names no company and makes no neutrality or unverifiable claim', () => {
@@ -60,9 +75,17 @@ describe('The rate card page', () => {
     expect(bad).toEqual([])
   })
 
-  it('the home page price section says the record is free for the firm that hires and links to the rate card', () => {
-    expect(PRICE.body).toContain('The record is free for the firm that hires.')
+  it('the home page price section has no intro paragraph, says who is never a seat, and links to the rate card (decision 210)', () => {
+    expect('body' in PRICE).toBe(false)
+    expect(PRICE.note).toContain('Workers, clients and viewers are free')
+    expect(PRICE.note).not.toMatch(/token/i)
     expect(PRICE.rateCard.href).toBe('/pricing')
     expect(homeBodyLines()).toContain(PRICE.rateCard.t)
+  })
+
+  it('the contractor tab charges nothing, and every other card price is a tier read from the money module', () => {
+    const prices = PLANS.tabs.flatMap((t) => t.cards.map((c) => c.price))
+    expect([...new Set(prices)].sort()).toEqual([...SEAT_TIERS.map((t) => dollars(t.priceCents)), 'Free'].sort())
+    expect(PLANS.tabs.find((t) => t.key === 'contractors')!.cards.every((c) => c.price === 'Free')).toBe(true)
   })
 })

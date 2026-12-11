@@ -9,7 +9,7 @@ import { contractSide } from '@/lib/resolve-client-company'
 import { notify } from '@/lib/notify'
 import { termsGate } from '@/lib/award/terms-on-record'
 import { siteSay, startSays } from './words'
-import { startPapers, i9DoorAtStart } from './papers'
+import { startPapers, i9DoorAtStart, START_RULE_KEYS } from './papers'
 import { hasPermission } from '@/lib/permissions'
 import { gateRefusal, whoMay, seatedRoles, TRANSITIONS, VALID_ACTIONS, CHOOSE_AN_ACT, DOING, NEEDS, type Action, type GateRefusal } from './gate'
 import { whoHereMaySays } from '@/lib/money/who-raises-bills'
@@ -123,11 +123,23 @@ export async function GET(
     // `code` beside `may`: the panel draws the sentence only for a seat
     // whose role does not start placements (FORBIDDEN). A placement in a
     // state a start does not move from says nothing on a screen.
-    return NextResponse.json({ data: { id, state: contract.state, may: false, code: refused.error.code, says: refused.error.message, who, terms: null, papers: null } })
+    // Decision 207: HR records the I-9 and does not start the placement. A
+    // seat the start-facts route accepts (the employing firm, consultants.write)
+    // is told which start-rule blocks it may answer, so the forms are drawn.
+    const recordsFacts = refused.error.code === 'FORBIDDEN'
+      && caller.company?.id === contract.companyId && hasPermission(caller.permissions, 'consultants.write')
+    const startFacts = recordsFacts
+      ? (await startPapers(contract)).blocking.map((b) => b.key).filter((k) => START_RULE_KEYS.has(k))
+      : undefined
+    if (recordsFacts) {
+      logAccess({ subjectId: contract.personId, ...accessActor(caller), action: 'COMPLIANCE_CHECK', reason: 'Read what a start waits on, to draw the forms HR records.' })
+    }
+    return NextResponse.json({ data: { id, state: contract.state, may: false, code: refused.error.code, says: refused.error.message, who, terms: null, papers: null, startFacts } })
   }
 
   const terms = await termsGate(contract.id)
   const papers = await startPapers(contract)
+  const recordsHere = caller.company?.id === contract.companyId && hasPermission(caller.permissions, 'consultants.write')
   logAccess({
     subjectId: contract.personId, ...accessActor(caller), action: 'COMPLIANCE_CHECK',
     reason: 'Read the papers a start needs, to draw the Activate button.',
@@ -149,7 +161,13 @@ export async function GET(
       says: null,
       who,
       terms: terms.blocks ? { blocks: true, says: terms.says, fix: TERMS_PENDING_FIX } : null,
-      papers: { outcome: papers.outcome, says: papers.says, fix: papers.fix, door: i9?.door ?? null, whoRecords: i9?.whoRecords ?? null },
+      papers: {
+        outcome: papers.outcome, says: papers.says, fix: papers.fix, door: i9?.door ?? null, whoRecords: i9?.whoRecords ?? null,
+        // Decision 207: what the start rule holds, so the panel draws the
+        // field that answers each (I-9 dates, HR's decision, verified years).
+        // Decision 209, answer 10: only for a seat the start-facts route accepts.
+        startRule: recordsHere ? papers.blocking.map((b) => b.key).filter((k) => START_RULE_KEYS.has(k)) : [],
+      },
     },
   })
 }

@@ -26,6 +26,7 @@ import { candidatesFor, costMicrosFromPrice, registerFrom, type ModelTier, type 
 import { laneCRefusal } from './lane-c'
 import { sdkAdapter } from './adapters/sdk'
 import { openAiCompatibleAdapter } from './adapters/openai-compatible'
+import { aiAccess, laneOf, TIER_OF_LANE, pinnedOnly, PIN_GONE_SAYS, PIN_NEEDS_BUNDLE_SAYS, type TaskKind } from './twin'
 import { inlineKeyFor } from '@/lib/skills/inline-keys'
 import { orderWithTenant, type RouteRow } from './tenant-routes'
 import { readTenantRoutes } from './tenant-routes-db'
@@ -63,6 +64,17 @@ export interface ModelRequest {
   audience?: Audience
   /** The caller's word that the prompt holds only public content and the firm's public record view. */
   publicInput?: boolean
+  /** Decision 175 (§13): the action's credit class. Named, the call is checked against the day, week, firm and chain caps first. */
+  actionClass?: 'QUICK' | 'WORK' | 'DEEP'
+  /** Credits this task chain has drawn so far, and whether a person approved going past the breaker. */
+  chainSoFar?: number
+  chainApproved?: boolean
+  /** Decision 210: the task's kind picks its lane (volume LOW, judgment HIGH). A consequential skill stays HIGH. */
+  taskKind?: TaskKind
+  /** Decision 210: the model this workflow run is pinned to. Only it may answer: no fallback, no escalation. */
+  workflowPin?: string
+  /** Decision 210: the account's AI standing. Given, the starter allowance and bundles decide the lane first. `ownKey` is not trusted: the route that would answer decides it. */
+  access?: { ownKey: boolean; paidBundle: boolean; starterSpentMicros: number; allowanceMicros: number }
 }
 
 export interface ModelDeps {
@@ -83,9 +95,11 @@ export interface ModelDeps {
   /** Tenant #0's id, for a signed-out call; else read by its reserved slug. Never makes it. */
   etymeTenant?: () => Promise<string | null>
   openCard?: (c: { companyId: string; skillKey: string; question: string; proof: string; record: { recordType: RecordType; recordId: string } }) => Promise<void>
+  /** Decision 175: the cap check, for a test; else read from the record. */
+  capGate?: (i: { companyId: string; personId: string; actionClass: 'QUICK' | 'WORK' | 'DEEP'; ownKey: boolean; chainSoFar?: number; chainApproved?: boolean }) => Promise<{ ok: true } | { ok: false; says: string }>
 }
 
-export type ModelStatus = 'NOT_CONFIGURED' | 'OFF' | 'LANE_C' | 'REFUSED' | 'FAILED' | 'KEY_FAILED'
+export type ModelStatus = 'NOT_CONFIGURED' | 'OFF' | 'LANE_C' | 'REFUSED' | 'FAILED' | 'KEY_FAILED' | 'CAPPED'
 
 export type ModelResult =
   | {
@@ -101,6 +115,8 @@ export type ModelResult =
       escalatedFrom: ModelTier | null
       runId: string | null
       promptLogged: boolean
+      /** True where the firm's own key answered (decision 169: an own-key call draws no credits). */
+      byTenantModel?: boolean
     }
   | { ok: false; status: ModelStatus; says: string }
 
@@ -219,8 +235,8 @@ async function signedIn(req: ModelRequest & { companyId: string; personId: strin
   if (policy && req.audience && policy[req.audience].publicOnly && skill.dataClass !== 'NON_SENSITIVE' && req.publicInput !== true) {
     return { ok: false, status: 'REFUSED', says: `${skill.name} reads a firm's own records, and a free call may carry only public content, so nothing was sent.` }
   }
-  const startTier: ModelTier = policy && req.audience ? tierFor(policy, req.audience, { bulk: skill.bulk, consequential: skill.consequential }) : skill.tier
-  const mayEscalate = skill.mayEscalate && (!policy || !req.audience || policy[req.audience].escalate)
+  let startTier: ModelTier = policy && req.audience ? tierFor(policy, req.audience, { bulk: skill.bulk, consequential: skill.consequential }) : skill.tier
+  if (req.taskKind) startTier = skill.consequential ? 'HIGH' : TIER_OF_LANE[laneOf(req.taskKind)]
   const dataClass: DataClass = skill.dataClass
   const row = (extra: Parameters<typeof record>[0] extends infer R ? Partial<R> : never) => ({
     companyId: req.companyId, agent: skill.key, skillKey: skill.key, agentKey: req.agentKey ?? null,
@@ -252,10 +268,50 @@ async function signedIn(req: ModelRequest & { companyId: string; personId: strin
     candidatesFor(tier, dataClass, env, { models: register.models }),
     own.rows, tier,
   )
-  const candidates = pick(startTier)
+  // Decision 210: the allowance and the bundle decide the lane before any model is asked. The own key
+  // is the route that would answer, never the caller's word. A paid bundle leaves the tier already
+  // chosen (a consequential skill stays HIGH). With no bundle the own key is never replaced by
+  // Etyme's model, a starter call stays on the volume lane, and a pin cannot lift it off that lane.
+  let starterOnly = false
+  let ownOnly = false
+  if (req.access) {
+    const ownTier: ModelTier | null = pick(startTier)[0]?.byTenant === true ? startTier
+      : !req.access.paidBundle && pick('LOW')[0]?.byTenant === true ? 'LOW' : null
+    const a = aiAccess({ ...req.access, kind: req.taskKind ?? 'FIRST_DRAFT', ownKey: ownTier !== null })
+    if (!a.ok) return { ok: false, status: 'CAPPED', says: a.says }
+    if (ownTier) startTier = ownTier
+    ownOnly = a.ownKey && !req.access.paidBundle
+    starterOnly = a.starter
+    if (starterOnly) startTier = 'LOW'
+  }
+  const mayEscalate = !req.workflowPin && !starterOnly && skill.mayEscalate && (!policy || !req.audience || policy[req.audience].escalate)
+  const lanes = (): RegisteredModel[] => (starterOnly ? pick('LOW') : [...pick('LOW'), ...pick('HIGH')])
+  const candidates = (req.workflowPin ? pinnedOnly(req.workflowPin, lanes()).slice(0, 1) : pick(startTier))
+    .filter((m) => !ownOnly || m.byTenant === true)
+  if (req.workflowPin && starterOnly && candidates.length === 0 && pinnedOnly(req.workflowPin, pick('HIGH')).length > 0) {
+    await recordRun(row({ failReason: `Pinned to ${req.workflowPin} · not sent. ${PIN_NEEDS_BUNDLE_SAYS}` }))
+    return { ok: false, status: 'CAPPED', says: PIN_NEEDS_BUNDLE_SAYS }
+  }
+  if (req.workflowPin && candidates.length === 0) {
+    await recordRun(row({ failReason: `Pinned to ${req.workflowPin} · not sent. ${PIN_GONE_SAYS}` }))
+    return { ok: false, status: 'NOT_CONFIGURED', says: PIN_GONE_SAYS }
+  }
   if (candidates.length === 0) {
     await recordRun(row({ failReason: 'Not configured: no admitted model with a key for this tier and kind of data.' }))
     return { ok: false, status: 'NOT_CONFIGURED', says: NOT_CONFIGURED_SAYS }
+  }
+
+  // Decision 175 (§13): a named action is checked against the caps before any model is asked.
+  // The firm's own key draws nothing and is never capped. At a cap the call pauses with a sentence.
+  if (req.actionClass) {
+    const ownKey = candidates[0]?.byTenant === true
+    const gate = deps.capGate
+      ? await deps.capGate({ companyId: req.companyId, personId: req.personId, actionClass: req.actionClass, ownKey, chainSoFar: req.chainSoFar, chainApproved: req.chainApproved })
+      : await (await import('@/lib/money/ai-caps-db')).capGate({ companyId: req.companyId, personId: req.personId, actionClass: req.actionClass, ownKey, chainSoFar: req.chainSoFar, chainApproved: req.chainApproved })
+    if (!gate.ok) {
+      await recordRun(row({ failReason: `Paused at a cap: ${gate.says}` }))
+      return { ok: false, status: 'CAPPED', says: gate.says }
+    }
   }
 
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -303,7 +359,7 @@ async function signedIn(req: ModelRequest & { companyId: string; personId: strin
       keyFailed: verdict && !verdict.ok ? verdict.reason : null,
       result: {
         ok: true, text: g.text, model: g.m.id, tier: g.m.tier, usage: g.usage, costMicros,
-        fallbackFrom: g.fallbackFrom, escalatedFrom, runId, promptLogged: g.logged,
+        fallbackFrom: g.fallbackFrom, escalatedFrom, runId, promptLogged: g.logged, byTenantModel: g.m.byTenant === true,
       },
     }
   }
@@ -323,7 +379,7 @@ async function signedIn(req: ModelRequest & { companyId: string; personId: strin
     return { ok: false, status: 'KEY_FAILED', says }
   }
   if (!(mayEscalate && startTier === 'LOW')) return needsPerson(`The answer failed its check (${a.keyFailed}).`)
-  const high = pick('HIGH')
+  const high = pick('HIGH').filter((m) => !ownOnly || m.byTenant === true)
   if (high.length === 0) return needsPerson(`The answer failed its check (${a.keyFailed}) and no high-tier model is set up for this kind of data.`)
   const second = await askTier(high, 'LOW')
   if (!('got' in second)) return needsPerson(`The answer failed its check (${a.keyFailed}) and the high tier did not answer (${second.why}).`)

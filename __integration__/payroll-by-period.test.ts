@@ -6,7 +6,9 @@ import { POST as runPayroll } from '@/app/api/payroll/run/route'
 import { GET as ap } from '@/app/api/ap/route'
 import { payPeriodAt } from '@/lib/payroll-settings'
 import { companyPayPeriods } from '@/lib/money/company-pay-periods'
-import { periodHolding, periodsPayingBetween } from '@/lib/money/pay-periods'
+import { periodFor } from '@/lib/money/stored-pay-periods'
+import { storedPeriods } from '@/lib/money/stored-pay-periods-db'
+import { periodsPayingBetween } from '@/lib/money/pay-periods'
 import { windowFor } from '@/lib/money/cash-flow'
 import { shiftToWorkingDay, localDayKey } from '@/lib/cycle-shift'
 
@@ -334,8 +336,10 @@ describe('one door and one answer for the company’s periods', () => {
     for (const S of SUNDAYS) {
       await setFirstDay(S)
       const own = await companyPayPeriods(firmId)
+      const written = await storedPeriods(firmId)
+      // The Payroll page reads the written period first (decision 92), so Settings does too.
       for (const at of [plus(S, -7), S, plus(S, 20), '2026-12-31']) {
-        expect(periodHolding(at, own.rhythm, own.rule), `${S} ${at}`).toEqual(await payPeriodAt(firmId, at))
+        expect(periodFor(at, written, own.rhythm, own.rule), `${S} ${at}`).toEqual(await payPeriodAt(firmId, at))
       }
     }
   })
@@ -370,12 +374,19 @@ describe('one door and one answer for the company’s periods', () => {
     expect(r.body.data.firstDayLink).toBeNull()
   })
 
-  it('a company that pays once a month keeps its calendar picker, whatever first day it once stored', async () => {
+  // Superseded 2026-12-08 (docs/decisions/191, Sharath: pay frequency is
+  // always the company's choice): a company that pays once a month now
+  // runs payroll by its own months, never cut at the Sunday it once stored.
+  it('a company that pays once a month picks its pay period by calendar month, whatever first day it once stored', async () => {
     await prisma.company.update({ where: { id: firmId }, data: { payPeriod: 'MONTHLY', payDaysOfMonth: [28], payFirstPeriodStart: d('2026-12-06') } })
-    const data = await rows('2026-12')
-    expect(data.payPeriods).toBeNull()
-    expect(data.periodSays).toBe('Brightmoor Staffing pays once a month, so this page lists pay by calendar month.')
-    await prisma.company.update({ where: { id: firmId }, data: { payPeriod: 'BIWEEKLY' } })
+    try {
+      const data = await rows('2026-12-10')
+      expect(data.payPeriods.shown).toMatchObject({ start: '2026-12-01', end: '2026-12-31' })
+      expect(data.payPeriods.periods.every((p: { start: string }) => p.start.endsWith('-01'))).toBe(true)
+      expect(data.periodSays).toMatch(/^Brightmoor Staffing pays once a month\. This period is Dec 1 – Dec 31, 2026\./)
+    } finally {
+      await prisma.company.update({ where: { id: firmId }, data: { payPeriod: 'BIWEEKLY' } })
+    }
   })
 
   it('a period that holds nothing to pay says so and offers nothing to run', async () => {
@@ -391,7 +402,17 @@ describe('one door and one answer for the company’s periods', () => {
     expect((await rows('2026-12-06')).noHolidays).toBeNull()
   })
 
+  // SETUP for the two cases below: they read a period nobody has written.
+  // A period once written keeps its pay day whatever is changed after it
+  // (docs/decisions/92; lib/money/stored-pay-periods), and the cases above
+  // wrote Dec 6 – Dec 19 by downloading its pay file.
+  const noPeriodWritten = async () => {
+    await prisma.payStub.deleteMany({ where: { companyId: firmId } })
+    await prisma.payPeriod.deleteMany({ where: { companyId: firmId } })
+  }
+
   it('a company with no holidays on its calendar is told a pay day on a public holiday is not moved, and where to add them', async () => {
+    await noPeriodWritten()
     const kept = await prisma.holiday.findMany({ where: { companyId: firmId } })
     await prisma.holiday.deleteMany({ where: { companyId: firmId } })
     try {
@@ -408,6 +429,7 @@ describe('one door and one answer for the company’s periods', () => {
   })
 
   it('a period whose pay day falls on or before its last day says so on its line', async () => {
+    await noPeriodWritten()
     await prisma.company.update({ where: { id: firmId }, data: { payCalcOffsetDays: 0, payDayOffsetDays: 0 } })
     try {
       const data = await rows('2026-12-06')

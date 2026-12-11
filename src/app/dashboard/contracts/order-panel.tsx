@@ -1,0 +1,190 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { Field, FormMessage, Input, Select, SubmitButton, Textarea } from '@/components/ui/form'
+import { IconAction } from '@/components/ui/icon-action'
+import { ORDER_FORM_FIELDS, fieldsDrawn, saysOnForm } from './order-form'
+import { RHYTHM_CHOICES } from '@/lib/money/order-terms'
+import { amount } from '@/lib/money-display'
+
+/**
+ * The order on one line, on the contract screen (decision 191): the sales
+ * order on a sell line, our purchase order on a buy line. Badges for what
+ * it holds; one + icon, its label on hover, to add one where the line has
+ * none. Every refusal is the route's own sentence.
+ */
+
+interface Read {
+  on: { id: string; number: string; short: string; status?: string } | null
+  plan: string[]
+  add: { label: string; short: string; choices: { id: string; number: string }[] } | null
+  says?: string
+  charges?: { id: string; description: string; amountMinor: number; currency: string; chargeOn: string; state: string }[]
+  mayCharge?: boolean
+}
+
+
+// The rhythms the one terms door reads (termsFor), so the screen never saves one it would refuse.
+// One time is a sales order's plan only: a purchase order pays on a rhythm.
+const RHYTHMS: (readonly [string, string])[] = [['', 'As agreed'], ...RHYTHM_CHOICES]
+const rhythmsFor = (side: 'sell' | 'buy') => (side === 'sell' ? RHYTHMS : RHYTHMS.filter(([v]) => v !== 'ONE_TIME'))
+
+export function OrderPanel({ contractId, side }: { contractId: string; side: 'sell' | 'buy' }) {
+  const [read, setRead] = useState<Read | null>(null)
+  const [refused, setRefused] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<{ message: string; field?: string } | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+  const [charging, setCharging] = useState(false)
+
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/contracts/${contractId}/order?side=${side}`)
+    const body = await res.json().catch(() => null)
+    if (!res.ok) { setRefused(body?.error?.message ?? 'This order could not be read.'); return }
+    setRead(body.data)
+  }, [contractId, side])
+  useEffect(() => { void load() }, [load])
+
+  const set = (k: string) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [k]: e.target.value }))
+
+  async function save(e: React.FormEvent, addCharge = false) {
+    e.preventDefault()
+    setPending(true); setError(null)
+    const body: Record<string, unknown> = addCharge ? { addCharge: true } : {}
+    for (const f of ORDER_FORM_FIELDS) if (values[f]) body[f] = f === 'amount' || f === 'paymentTerms' ? Number(values[f]) : values[f]
+    const res = await fetch(`/api/contracts/${contractId}/order?side=${side}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const out = await res.json().catch(() => null)
+    setPending(false)
+    if (!res.ok) { setError({ message: out?.error?.message ?? 'The order was not saved.', field: out?.error?.field }); return }
+    setDone(out.data.message); setOpen(false); setCharging(false); setValues({}); void load()
+  }
+
+  if (refused) return <p className="text-[12px] text-etyme-faint">{refused}</p>
+  if (!read) return null
+  const err = (f: string) => (error?.field === f ? error.message : undefined)
+  const picking = Boolean(values.workOrderId)
+  const drawn = (form: 'order' | 'charge') =>
+    fieldsDrawn({ side, form, hasChoices: (read.add?.choices.length ?? 0) > 0, picking, oneTime: values.billFrequency === 'ONE_TIME' })
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        {read.on ? (
+          <>
+            <span className="chip chip--verified font-mono">{read.on.short} {read.on.number}</span>
+            {read.plan.map((p) => <span key={p} className="chip">{p}</span>)}
+            {read.mayCharge && <IconAction icon="plus" label="Add a one-time charge" onClick={() => setCharging((o) => !o)} />}
+          </>
+        ) : read.add ? (
+          <>
+            <span className="chip chip--attention">No {read.add.short}</span>
+            <IconAction icon="plus" label={read.add.label} onClick={() => setOpen((o) => !o)} />
+          </>
+        ) : (
+          <span className="chip">No order</span>
+        )}
+      </div>
+      {read.charges && read.charges.length > 0 && (
+        <ul className="space-y-1">
+          {read.charges.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 flex-wrap text-[12px]">
+              <span className="font-mono tabular-nums">{amount(c.amountMinor, c.currency)}</span>
+              <span>{c.description}</span>
+              <span className={c.state === 'Billed' ? 'chip chip--verified' : 'chip'}>{c.state}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!read.on && !read.add && read.says && <p className="text-[12px] text-etyme-faint">{read.says}</p>}
+      {charging && read.on && (
+        <form onSubmit={(e) => save(e, true)} className="space-y-3 bg-etyme-canvas rounded-lg p-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <Field label="Charge amount" error={err('chargeAmount')}>
+                  <Input type="number" min="0.01" step="0.01" value={values.chargeAmount ?? ''} onChange={set('chargeAmount')} required />
+                </Field>
+                <Field label="Charge on" error={err('chargeOn')}>
+                  <Input type="date" value={values.chargeOn ?? ''} onChange={set('chargeOn')} required />
+                </Field>
+                <Field label="What it is for" error={err('chargeDescription')}>
+                  <Input value={values.chargeDescription ?? ''} onChange={set('chargeDescription')} required />
+                </Field>
+              </div>
+          {error && !error.field && <FormMessage tone="error">{error.message}</FormMessage>}
+          {/* A refusal naming a field this form does not draw is shown here too, never silent. */}
+          {error && error.field && saysOnForm(error.field, drawn('charge')) && <FormMessage tone="error">{error.message}</FormMessage>}
+          <SubmitButton pending={pending}>Add charge</SubmitButton>
+        </form>
+      )}
+      {done && <FormMessage tone="ok">{done}</FormMessage>}
+      {open && read.add && (
+        <form onSubmit={save} className="space-y-3 bg-etyme-canvas rounded-lg p-3">
+          {read.add.choices.length > 0 && (
+            <Field label={`Pick an open ${read.add.short}`} error={err('workOrderId')}>
+              <Select value={values.workOrderId ?? ''} onChange={set('workOrderId')}>
+                <option value="">New {read.add.short}</option>
+                {read.add.choices.map((c) => <option key={c.id} value={c.id}>{c.number}</option>)}
+              </Select>
+            </Field>
+          )}
+          {!picking && (
+            <>
+              <Field label={side === 'sell' ? 'Customer’s PO number' : 'PO number'} error={err('number')}>
+                <Input value={values.number ?? ''} onChange={set('number')} required />
+              </Field>
+              {side === 'sell' && (
+                <Field label="Our SO number" error={err('sellerNumber')}>
+                  <Input value={values.sellerNumber ?? ''} onChange={set('sellerNumber')} />
+                </Field>
+              )}
+              <Field label="Authorized amount" error={err('amount')}>
+                <Input type="number" min="1" step="0.01" value={values.amount ?? ''} onChange={set('amount')} required />
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Field label="Starts" error={err('startDate')}>
+                  <Input type="date" value={values.startDate ?? ''} onChange={set('startDate')} />
+                </Field>
+                <Field label="Ends" error={err('endDate')}>
+                  <Input type="date" value={values.endDate ?? ''} onChange={set('endDate')} />
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Field label={side === 'sell' ? 'Bill every' : 'Pay every'} error={err('billFrequency')}>
+                  <Select value={values.billFrequency ?? ''} onChange={set('billFrequency')}>
+                    {rhythmsFor(side).map(([v, w]) => <option key={v} value={v}>{w}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Net days" error={err('paymentTerms')}>
+                  <Input type="number" min="0" value={values.paymentTerms ?? ''} onChange={set('paymentTerms')} />
+                </Field>
+              </div>
+              {values.billFrequency === 'ONE_TIME' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <Field label="Charge amount" error={err('chargeAmount')}>
+                  <Input type="number" min="0.01" step="0.01" value={values.chargeAmount ?? ''} onChange={set('chargeAmount')} required />
+                </Field>
+                <Field label="Charge on" error={err('chargeOn')}>
+                  <Input type="date" value={values.chargeOn ?? ''} onChange={set('chargeOn')} required />
+                </Field>
+                <Field label="What it is for" error={err('chargeDescription')}>
+                  <Input value={values.chargeDescription ?? ''} onChange={set('chargeDescription')} required />
+                </Field>
+              </div>
+              )}
+              <Field label="Why it differs from the agreement" error={err('termsDifferReason')}>
+                <Textarea rows={2} value={values.termsDifferReason ?? ''} onChange={set('termsDifferReason')} />
+              </Field>
+            </>
+          )}
+          {error && !error.field && <FormMessage tone="error">{error.message}</FormMessage>}
+          {/* A refusal naming a field this form does not draw is shown here too, never silent. */}
+          {error && error.field && saysOnForm(error.field, drawn('order')) && <FormMessage tone="error">{error.message}</FormMessage>}
+          <SubmitButton pending={pending}>Save {read.add.short}</SubmitButton>
+        </form>
+      )}
+    </div>
+  )
+}
