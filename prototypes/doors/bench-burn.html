@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bench burn door · candidate</title>
+<meta name="claude:search" content="A two-minute calculator for staffing firm owners that shows what consultants waiting between projects cost per year, in paid idle time and lost margin, and what each week of faster redeployment is worth. A second tab lets a company that hires contractors check how long each person has really worked there across vendors. Warm paper look with serif headlines and figures in monospace.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Door candidate, 2026-12-12. Brand kit tokens (brand-kit/tokens.css), light only.
+   Not linked from any page, not on the live site. Every sample figure is marked DEMO. */
+:root{--bg:#F0EEE6;--card:#FFFFFF;--ink:#1F1E1D;--mut:#6B6862;--line:#E3DFD5;--burn:#B83A3A;--burn2:#E5C9B5;--win:#2F7D3E;--violet:#5228FF;--serif:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,Gelasio,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 clamp(32px,4.6vw,50px)/1.05 var(--serif);letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font:700 24px/1.15 var(--serif);margin:0 0 6px}
+.lede{color:var(--mut);max-width:62ch;margin:0}
+.mono,.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 0}
+.tabs button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.field:first-of-type{border-top:0}
+.field label{font-weight:600;font-size:15px}
+.field small{grid-column:1/-1;color:var(--mut);font-size:13px;line-height:1.4}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:#C0622E;background:#F7EDE6;border:1px solid #E5C9B5;border-radius:6px;padding:0 6px;margin-inline-start:6px;white-space:nowrap}
+.tag.src{color:var(--win);border-color:var(--win)}
+.box{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;height:44px}
+.box input{width:5.5em;border:0;background:transparent;color:var(--ink);font:500 16px "IBM Plex Mono",monospace;text-align:right;outline:none}
+.box span{color:var(--mut);font-size:14px;white-space:nowrap}
+input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--burn);height:28px}
+.big{font:500 clamp(40px,7vw,72px)/1 "IBM Plex Mono",monospace;color:var(--burn);letter-spacing:-.03em;margin:6px 0 4px}
+.sub{color:var(--mut);margin:0 0 18px}
+.split{display:flex;height:44px;border-radius:8px;overflow:hidden;background:var(--line)}
+.split div{transition:width .35s ease}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px 18px;margin:12px 0 20px;font-size:15px}
+.legend b{display:block;font:500 20px "IBM Plex Mono",monospace}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 20px}
+.people i{width:20px;height:28px;border-radius:10px 10px 4px 4px;background:var(--burn);opacity:.85}
+.people i.part{background:linear-gradient(to top,var(--burn) var(--p),var(--line) var(--p))}
+.fig{position:relative;height:200px;margin-top:6px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:13px "IBM Plex Mono",monospace;fill:var(--mut);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.lever{font-size:17px;margin:16px 0 0;padding:14px 16px;border-radius:10px;background:color-mix(in srgb,var(--win) 12%,transparent);border:1px solid color-mix(in srgb,var(--win) 40%,transparent)}
+.lever b{color:var(--win)}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:22px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:10px;font:600 16px Inter,sans-serif;text-decoration:none;cursor:pointer;border:1px solid var(--ink)}
+.btn.main{background:var(--violet);color:#fff;border-color:var(--violet)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin:14px 0 0}
+details{margin-top:18px;font-size:15px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details ol{padding-inline-start:20px;margin:8px 0}
+.sticky{display:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:start;font-size:13px;color:var(--mut);font-weight:600;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:16px Inter,sans-serif;padding:0 8px}
+td input.n{font-family:"IBM Plex Mono",monospace;text-align:right;width:5em}
+td button{width:36px;height:36px;border:0;background:transparent;color:var(--mut);font-size:20px;cursor:pointer;border-radius:8px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:6px 0 18px}
+.cmp div{border-radius:12px;padding:16px;border:1px solid var(--line)}
+.cmp .bad{border-color:var(--burn);background:color-mix(in srgb,var(--burn) 8%,transparent)}
+.cmp b{display:block;font:500 clamp(34px,5vw,52px)/1 "IBM Plex Mono",monospace}
+.cmp .bad b{color:var(--burn)}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:8em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.track{position:relative;height:26px;background:var(--line);border-radius:6px;overflow:visible}
+.track .fill{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--win)}
+.track .fill.over{background:var(--burn)}
+.track .lim{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.hide{display:none}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.res{order:-1}.sticky{display:flex;position:sticky;bottom:0;z-index:5;justify-content:space-between;align-items:center;gap:12px;padding:12px max(5vw,16px);background:var(--ink);color:var(--bg);font-weight:600}.sticky .num{font-size:20px}}
+@media(max-width:520px){.panel{padding:16px}.bar{grid-template-columns:6em minmax(0,1fr) 3.8em;font-size:14px}.cmp{gap:10px}}
+.proto{background:#F7EDE6;border-bottom:1px solid #E5C9B5;color:#1F1E1D;font-size:14px;padding:10px max(5vw,16px)}
+@media(prefers-reduced-motion:reduce){.split div{transition:none}}
+</style>
+</head>
+<body>
+<div class="proto"><b>Door candidate</b> · bench burn calculator · drawn 2026-12-12 · not live, not linked · every number marked DEMO is made up</div>
+<div class="band"><div class="wrap">
+  <h1>What does the gap between projects cost you?</h1>
+  <p class="lede">Every consultant who rolls off and waits for the next project costs you twice: the pay you keep sending, and the margin you stop earning. Change the numbers to match your firm.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-bench" aria-selected="true" aria-controls="p-bench">I run a staffing firm</button>
+    <button role="tab" id="t-ten" aria-selected="false" aria-controls="p-ten">I hire contractors</button>
+  </div>
+</div></div>
+
+<section class="band" id="p-bench" role="tabpanel" aria-labelledby="t-bench" style="padding-top:0"><div class="wrap grid">
+  <form class="panel" id="f" onsubmit="return false">
+    <div class="field"><label for="roll">Consultants who finish a project each quarter</label><div class="box"><input id="roll" inputmode="decimal" value="6"><span>people</span></div><input type="range" id="roll-r" min="1" max="40" step="1" value="6" aria-label="Consultants who finish a project each quarter"><small>Count everyone whose project ends, whether or not you place them again. <span class="tag">DEMO</span></small></div>
+    <div class="field"><label for="wks">Weeks until they bill again</label><div class="box"><input id="wks" inputmode="decimal" value="6"><span>weeks</span></div><input type="range" id="wks-r" min="0" max="16" step="0.5" value="6" aria-label="Weeks until they bill again"><small>Average gap from last billed day to first billed day on the next project. <span class="tag">DEMO</span></small></div>
+    <div class="field"><label for="paid">Share you keep paying while they wait</label><div class="box"><input id="paid" inputmode="decimal" value="50"><span>%</span></div><input type="range" id="paid-r" min="0" max="100" step="5" value="50" aria-label="Share you keep paying while they wait"><small>Salaried W-2 or H-1B consultants on paid bench count here. 1099 and C2C usually don't. <span class="tag">DEMO</span></small></div>
+    <div class="field"><label for="pay">Monthly pay and benefits for a waiting consultant</label><div class="box"><span>$</span><input id="pay" inputmode="decimal" value="6500"><span>/mo</span></div><small>Salary, payroll tax and benefits. <span class="tag">DEMO</span></small></div>
+    <div class="field"><label for="mar">Your margin per billed hour</label><div class="box"><span>$</span><input id="mar" inputmode="decimal" value="15"><span>/hr</span></div><small>Bill rate minus pay rate. <span class="tag">DEMO</span></small></div>
+    <div class="field"><label for="hrs">Billed hours per week</label><div class="box"><input id="hrs" inputmode="decimal" value="40"><span>hrs</span></div><small>Standard full-time week.</small></div>
+    <button type="button" class="btn ghost" id="reset" style="margin-top:12px">Reset to sample numbers</button>
+  </form>
+
+  <div class="panel res" aria-live="polite">
+    <h2>Your gap between projects costs about</h2>
+    <div class="big num" id="total">$0</div>
+    <p class="sub">a year, or <span class="num" id="month">$0</span> a month.</p>
+    <div class="split" aria-hidden="true"><div id="sp1" style="background:var(--burn)"></div><div id="sp2" style="background:var(--burn2)"></div></div>
+    <div class="legend">
+      <div><span class="dot" style="background:var(--burn)"></span>Pay while waiting <b class="num" id="paidv">$0</b></div>
+      <div><span class="dot" style="background:var(--burn2)"></span>Margin you didn't earn <b class="num" id="lostv">$0</b></div>
+    </div>
+    <div style="font-weight:600">That lost margin equals <span class="num" id="eq">0</span> consultants billing all year, earning you nothing.</div>
+    <div class="people" id="people" aria-hidden="true"></div>
+    <div style="font-weight:600">Yearly cost by weeks until they bill again</div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Yearly cost rises in a straight line as the gap between projects grows"></svg></div>
+    <p class="lever">Every week you shave off the gap is worth <b class="num" id="perwk">$0</b> a year.</p>
+    <div class="cta">
+      <a class="btn main" href="../../signup.html">Start free</a>
+      <button type="button" class="btn ghost" id="copy">Copy my numbers</button>
+    </div>
+    <p class="note">Etyme shows who is rolling off before their end date, so the search for the next project can start sooner.</p>
+    <details><summary>How the math works</summary><ol>
+      <li>Projects ending in a year = quarterly count × 4.</li>
+      <li>Idle weeks in a year = projects ending × weeks until billing again.</li>
+      <li>Margin you didn't earn = idle weeks × billed hours × margin per hour.</li>
+      <li>Pay while waiting = idle weeks ÷ 4.33 × monthly pay × share you keep paying.</li>
+    </ol>It assumes there was a project to fill for each idle week. If demand is the real limit, the margin line is smaller than shown.</details>
+  </div>
+</div></section>
+
+<section class="band hide" id="p-ten" role="tabpanel" aria-labelledby="t-ten" style="padding-top:0"><div class="wrap grid">
+  <div class="panel">
+    <h2>Who has worked here the longest, counted by person?</h2>
+    <p class="sub" style="margin-bottom:10px">Most systems count months per assignment. The rules count months per person at your company, across every vendor.</p>
+    <div class="field" style="border:0"><label for="lim">Your tenure limit</label><div class="box"><input id="lim" inputmode="decimal" value="18"><span>months</span></div><small>Many companies cap contractors at 18 to 24 months. Use your own policy. <span class="tag">DEMO</span></small></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Person</th><th>Vendor</th><th>Months</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <button type="button" class="btn ghost" id="add" style="margin-top:12px">Add an assignment</button>
+    <p class="note">DEMO names and vendors, all made up. Type the same name on two rows when one person came through two vendors.</p>
+  </div>
+  <div class="panel res" aria-live="polite">
+    <h2>Over your limit</h2>
+    <div class="cmp">
+      <div><span>Counted per assignment</span><b class="num" id="ca">0</b><span id="cal">people</span></div>
+      <div class="bad"><span>Counted per person</span><b class="num" id="cp">0</b><span id="cpl">people</span></div>
+    </div>
+    <div class="bars" id="bars"></div>
+    <p class="lever" id="tmsg"></p>
+    <div class="cta"><a class="btn main" href="../../signup.html">Start free</a></div>
+    <p class="note">Etyme counts tenure per person at your company, whichever vendor sends them.</p>
+  </div>
+</div></section>
+
+<div class="sticky" id="stick"><span>Yearly cost of the gap</span><span class="num" id="stv">$0</span></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
+const short=v=>v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e3?'$'+Math.round(v/1e3)+'k':'$'+Math.round(v);
+const DEF={roll:6,wks:6,paid:50,pay:6500,mar:15,hrs:40};
+const KEY='etyme-door-bench-v1';
+const num=id=>{const v=parseFloat(String($(id).value).replace(/[^0-9.]/g,''));return isFinite(v)&&v>=0?v:0};
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+for(const k in DEF){$(k).value=saved[k]??DEF[k];if($(k+'-r'))$(k+'-r').value=$(k).value}
+
+const calc=w=>{const r=num('roll')*4,idle=r*w;const lost=idle*num('hrs')*num('mar');const paid=idle/4.33*num('pay')*num('paid')/100;return{idle,lost,paid,total:lost+paid}};
+
+const s=$('chart');
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;const m={l:8,r:12,t:22,b:24};const maxW=16;const pts=[];for(let w=0;w<=maxW;w++)pts.push([w,calc(w).total]);const maxY=Math.max(1,pts[maxW][1]);
+const x=w=>m.l+(W-m.l-m.r)*w/maxW,y=v=>H-m.b-(H-m.t-m.b)*v/maxY;const cur=num('wks'),cv=calc(cur).total;
+const area='M'+x(0)+','+y(0)+pts.map(p=>'L'+x(p[0])+','+y(p[1])).join('')+'L'+x(maxW)+','+y(0)+'Z';
+const step=W<520?4:2;let ticks='';for(let w=0;w<=maxW;w+=step)ticks+=`<text x="${x(w)}" y="${H-4}" text-anchor="middle">${w}w</text>`;
+const cx=x(Math.min(cur,maxW)),cy=y(Math.min(cv,maxY));const anchor=cx>W*.6?'end':'start';const dx=anchor==='end'?-10:10;
+s.innerHTML=`<path d="${area}" fill="var(--burn)" opacity=".14"/><path d="M${x(0)},${y(0)}L${x(maxW)},${y(maxY)}" stroke="var(--burn)" stroke-width="2.5" fill="none"/><line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>${ticks}<line x1="${cx}" x2="${cx}" y1="${y(0)}" y2="${cy}" stroke="var(--ink)" stroke-dasharray="3 3"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--burn)" stroke="var(--card)" stroke-width="2"/><text x="${cx+dx}" y="${Math.max(14,cy-8)}" text-anchor="${anchor}" style="fill:var(--ink)">you: ${short(cv)}</text>`};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const update=()=>{const c=calc(num('wks'));const one=calc(1).total;
+$('total').textContent=usd(c.total);$('month').textContent=usd(c.total/12);$('stv').textContent=usd(c.total);
+$('paidv').textContent=usd(c.paid);$('lostv').textContent=usd(c.lost);
+const t=c.total||1;$('sp1').style.width=(c.paid/t*100)+'%';$('sp2').style.width=(c.lost/t*100)+'%';
+const full=num('hrs')*52*num('mar');const eq=full?c.lost/full:0;$('eq').textContent=eq.toFixed(1);
+const n=Math.min(60,Math.ceil(eq));let h='';for(let i=0;i<n;i++){const p=Math.min(1,eq-i);h+=p>=1?'<i></i>':`<i class="part" style="--p:${Math.round(p*100)}%"></i>`}$('people').innerHTML=h;
+$('perwk').textContent=usd(one);draw();
+const o={};for(const k in DEF)o[k]=num(k);try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+
+for(const k in DEF){$(k).addEventListener('input',()=>{if($(k+'-r'))$(k+'-r').value=num(k);update()});const r=$(k+'-r');if(r)r.addEventListener('input',()=>{$(k).value=r.value;update()})}
+$('reset').addEventListener('click',()=>{for(const k in DEF){$(k).value=DEF[k];if($(k+'-r'))$(k+'-r').value=DEF[k]}update()});
+$('copy').addEventListener('click',async()=>{const c=calc(num('wks'));const txt=`(DEMO numbers unless changed) Our gap between projects costs about ${usd(c.total)} a year: ${usd(c.paid)} in pay while consultants wait and ${usd(c.lost)} in margin we didn't earn. Each week faster is worth ${usd(calc(1).total)} a year.`;try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked here'}setTimeout(()=>$('copy').textContent='Copy my numbers',2000)});
+
+/* tabs */
+const tabs=[['t-bench','p-bench'],['t-ten','p-ten']];
+const show=i=>{tabs.forEach(([t,p],j)=>{$(t).setAttribute('aria-selected',i===j);$(p).classList.toggle('hide',i!==j)});$('stick').style.visibility=i===0?'visible':'hidden';if(i===0)draw();try{history.replaceState(null,'',i?'#tenure':'#bench')}catch(e){}};
+tabs.forEach(([t],i)=>$(t).addEventListener('click',()=>show(i)));
+
+/* tenure */
+const TKEY='etyme-door-tenure-v1';
+const SAMPLE=[['Asha Verma','Brightmoor Staffing',12],['Asha Verma','Halcyon Talent',11],['Leo Carver','Brightmoor Staffing',9],['Leo Carver','Pinnacle Resourcing',8],['Leo Carver','Halcyon Talent',4],['Rina Okoye','Halcyon Talent',14],['Tom Haddad','Pinnacle Resourcing',20]];
+let rows;try{rows=JSON.parse(localStorage.getItem(TKEY)||'null')}catch(e){}if(!Array.isArray(rows))rows=SAMPLE.map(r=>r.slice());
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const renderRows=()=>{$('rows').innerHTML=rows.map((r,i)=>`<tr><td><input data-i="${i}" data-c="0" value="${esc(r[0])}" aria-label="Person"></td><td><input data-i="${i}" data-c="1" value="${esc(r[1])}" aria-label="Vendor"></td><td><input class="n" data-i="${i}" data-c="2" inputmode="decimal" value="${esc(r[2])}" aria-label="Months"></td><td><button type="button" data-del="${i}" aria-label="Remove row">×</button></td></tr>`).join('')};
+const tcalc=()=>{const lim=parseFloat($('lim').value)||0;const per={};let ca=0;
+for(const r of rows){const m=parseFloat(r[2])||0;const n=String(r[0]).trim();if(!n)continue;const k=n.toLowerCase();per[k]=per[k]||{name:n,m:0,v:new Set(),over1:false};per[k].m+=m;per[k].v.add(String(r[1]).trim()||'?');if(m>lim)per[k].over1=true}
+const list=Object.values(per).sort((a,b)=>b.m-a.m);ca=list.filter(p=>p.over1).length;const cp=list.filter(p=>p.m>lim).length;
+$('ca').textContent=ca;$('cp').textContent=cp;$('cal').textContent=ca===1?'person':'people';$('cpl').textContent=cp===1?'person':'people';
+const mx=Math.max(lim*1.25,...list.map(p=>p.m),1);
+$('bars').innerHTML=list.map(p=>`<div class="bar"><span title="${esc(p.name)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</span><div class="track"><div class="fill${p.m>lim?' over':''}" style="width:${p.m/mx*100}%"></div><div class="lim" style="left:${lim/mx*100}%"></div></div><span class="num" style="text-align:right">${p.m} mo</span></div>`).join('')||'<p class="note">Add an assignment to see the count.</p>';
+const hidden=cp-ca;$('tmsg').innerHTML=hidden>0?`<b class="num">${hidden}</b> ${hidden===1?'person is':'people are'} past your ${lim}-month limit but look fine assignment by assignment, because they switched vendors.`:`No one is hidden by a vendor switch on this list. Add a person who came back through a second vendor to see the gap.`;
+try{localStorage.setItem(TKEY,JSON.stringify(rows))}catch(e){}};
+$('rows').addEventListener('input',e=>{const t=e.target;if(t.dataset.i==null)return;rows[+t.dataset.i][+t.dataset.c]=t.dataset.c==='2'?t.value.replace(/[^0-9.]/g,''):t.value;tcalc()});
+$('rows').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;rows.splice(+d.dataset.del,1);renderRows();tcalc()});
+$('add').addEventListener('click',()=>{rows.push(['','',6]);renderRows();tcalc();const ins=$('rows').querySelectorAll('tr:last-child input');if(ins[0])ins[0].focus()});
+$('lim').addEventListener('input',tcalc);
+
+renderRows();tcalc();update();
+show(location.hash==='#tenure'?1:0);
+}
+</script>
+</body>
+</html>
