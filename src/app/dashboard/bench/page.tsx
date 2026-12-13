@@ -21,6 +21,8 @@ import { mayChangeBenchPay } from '@/lib/bench-holiday-switch'
 import { useHolidaySwitches, HolidaySwitchCell } from './holiday-switch'
 import { BENCH_POLICY_HREF, BENCH_POLICY_LABEL } from './bench-policy-link'
 import { usePageSection } from '@/components/page-section'
+import { HelpTip } from '@/components/help-tip'
+import { invitedTabLabel, benchHeadCount, availableShort } from './invited-tab'
 import { hasPermission } from '@/lib/permissions'
 import { READS_PAY } from '@/lib/money/pay-visibility'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -75,6 +77,8 @@ interface BenchEntry {
   stay: string | null
   /** Where she was trained at this firm; null where the plugin is off or she came another way. */
   proof?: Proof | null
+  /** Her public page, where she switched it on (decision 213 item 5). */
+  publicPage?: string | null
   /** NOBODY · FIRM_ONLY · NETWORK — from the consent and the tier. */
   reach: string | null
   reachSays: string | null
@@ -420,7 +424,7 @@ function AddBenchListingModal({ onClose, onCreated, listed, mayAdd, whoAdds }: {
             {selectedConsultant && (
               <div className="mt-1.5 flex items-center gap-2 px-3 py-2 bg-etyme-canvas rounded-lg">
                 <div className="w-6 h-6 rounded-full bg-etyme-action/10 text-etyme-action
-                                text-[9px] font-bold flex items-center justify-center flex-shrink-0">
+                                text-[11px] font-bold flex items-center justify-center flex-shrink-0">
                   {selectedConsultant.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                 </div>
                 <div className="min-w-0">
@@ -455,7 +459,7 @@ function AddBenchListingModal({ onClose, onCreated, listed, mayAdd, whoAdds }: {
                                border-b border-etyme-rule/50 last:border-0 transition-colors"
                   >
                     <div className="w-6 h-6 rounded-full bg-etyme-action/10 text-etyme-action
-                                    text-[9px] font-bold flex items-center justify-center flex-shrink-0">
+                                    text-[11px] font-bold flex items-center justify-center flex-shrink-0">
                       {c.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                     </div>
                     <div className="min-w-0">
@@ -608,6 +612,8 @@ export default function BenchPage() {
     companyName: session.company?.name ?? null,
   })
   const [profitOpen, setProfitOpen] = useState(asked === 'profit')
+  // The invited list is its own tab (decision 213), never above the table.
+  const [invitedOpen, setInvitedOpen] = useState(false)
   // A link to ?scope=profit opens it for anybody, so a seat that may not
   // read it is shown the route's own sentence rather than a different tab
   // in silence (bench tester, 2026-10-01). The tab is drawn only for the
@@ -736,6 +742,7 @@ export default function BenchPage() {
         free: freeOnTheBench(r.free, r.onBenchToday),
         stay: r.stay,
         proof: r.proof,
+        publicPage: r.publicPage ?? null,
         reach: r.reach,
         reachSays: r.reachSays,
         grantedAt: r.grantedAt,
@@ -851,7 +858,7 @@ export default function BenchPage() {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-etyme-action/10 text-etyme-action
-                            text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+                            text-[11px] font-bold flex items-center justify-center flex-shrink-0">
               {row.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
             </div>
             <div className="min-w-0">
@@ -863,6 +870,7 @@ export default function BenchPage() {
                 : <p className="font-medium text-etyme-ink truncate">{row.name}</p>}
               {/* Never another firm's person's contact (`benchSubtitle`). */}
               <p className="text-[11px] text-etyme-faint truncate">{benchSubtitle(row, scope === 'company')}</p>
+              {row.publicPage && <a href={row.publicPage} target="_blank" rel="noopener noreferrer" className="mr-2 text-[11px] text-etyme-action-press underline">Public page</a>}
               {scope === 'company' && row.proof && <a href="/dashboard/training" className="text-[11px] text-etyme-action-text underline">Training record</a>}
             </div>
           </div>
@@ -892,10 +900,10 @@ export default function BenchPage() {
       render: (row) => (
         <div className="flex flex-wrap gap-1 max-w-[240px]">
           {row.skills.slice(0, 3).map((s) => (
-            <span key={s} className="chip chip--passive text-[9px]">{s}</span>
+            <span key={s} className="chip chip--passive text-[11px]">{s}</span>
           ))}
           {row.skills.length > 3 && (
-            <span className="text-[10px] text-etyme-faint">+{row.skills.length - 3}</span>
+            <span className="text-[11px] text-etyme-faint">+{row.skills.length - 3}</span>
           )}
         </div>
       ),
@@ -938,7 +946,7 @@ export default function BenchPage() {
       label: 'Available',
       render: (row) => {
         const status = availabilityStatus(row.free)
-        return <span className={`text-[12px] ${status.cls}`}>{status.text}</span>
+        return <span className={`text-[12px] whitespace-nowrap ${status.cls}`} title={status.text}>{availableShort(status.text)}</span>
       },
       sortValue: (row) => (row.free?.state === 'NOW' ? 0 : row.free?.on ? Date.parse(row.free.on) : Infinity),
     },
@@ -957,16 +965,16 @@ export default function BenchPage() {
           // consented one — so the refusal arrived later, at the moment
           // of submitting, phrased as a surprise. A recruiter should
           // know before they build a shortlist around somebody.
-          <span className="chip chip--attention text-[9px]">
+          <span className="chip chip--attention text-[11px]">
             {row.consent === 'INVITED' ? 'Not answered yet' : 'Declined'}
           </span>
         ) : (
         <div>
-          <span className={`chip text-[9px] ${row.tier === 'RETAINED' ? 'chip--verified' : 'chip--action'}`}>
+          <span className={`chip text-[11px] ${row.tier === 'RETAINED' ? 'chip--verified' : 'chip--action'}`}>
             {TIER_WORD[row.tier]}
           </span>
           {/* How long they chose to stay, so the firm sees who is about to drop off. */}
-          {row.stay && <p className="text-[10px] text-etyme-muted mt-1">{row.stay}</p>}
+          {row.stay && <p className="text-[11px] text-etyme-muted mt-1">{row.stay}</p>}
         </div>
         )
       ),
@@ -978,7 +986,7 @@ export default function BenchPage() {
       render: (row) => {
         const { text, cls } = reachChip(row.reach)
         return (
-          <span className={`chip text-[9px] ${cls}`} title={row.reachSays ?? undefined}>
+          <span className={`chip text-[11px] ${cls}`} title={row.reachSays ?? undefined}>
             {text}
           </span>
         )
@@ -1159,20 +1167,24 @@ export default function BenchPage() {
       <div className="flex items-start justify-between mb-6">
         <div>
           <div className="eyebrow mb-2">{section ?? ''}</div>
+          <div className="flex items-center gap-2">
           <h1 className="headline-serif text-heading text-etyme-ink mb-1">
-            Bench
+            Bench{scope !== 'payroll' && !showProfit && !loading ? ` · ${benchHeadCount(stats.total, onBenchCount)}` : ''}
           </h1>
-          <p className="text-body-sm text-etyme-muted">
-            {!clientRefused.ok
-              ? null
-              : showProfit
+          {clientRefused.ok && (
+          <HelpTip label="About the bench">
+            {showProfit
               ? 'What your bench cost, and whether the work paid it back.'
               : scope === 'company'
               ? 'People who granted you a listing — retained and marketing. Their consent is what lets you market them.'
               : scope === 'payroll'
                 ? 'People you employ, and what each of them is on. You need no listing to staff your own — and nothing here markets them.'
                 : 'People the firms you work with are marketing, who agreed to it. To put one forward yourself, ask to represent them — they answer, not their firm.'}
-          </p>
+            {scope !== 'payroll' && !readsPay ? ` ${BURN_READ_BY}` : ''}
+            {scope !== 'payroll' && !session.loading && !writesBench ? ` ${whoAsks}` : ''}
+          </HelpTip>
+          )}
+          </div>
         </div>
         <div className="flex items-center gap-4 mt-3 shrink-0">
           {/* Bench policy is set in Settings (owner via Pax, 2026-12-01); one link here, for the seats that set it. */}
@@ -1213,9 +1225,9 @@ export default function BenchPage() {
         ] : []) as { key: BenchScope; label: string }[]).map(({ key, label }) => (
           <button
             key={key}
-            onClick={() => { setScopeChosen(true); setScope(key); setProfitOpen(false) }}
+            onClick={() => { setScopeChosen(true); setScope(key); setProfitOpen(false); setInvitedOpen(false) }}
             className={`px-3.5 py-1.5 text-[12px] font-medium rounded transition-colors ${
-              scope === key && !showProfit
+              scope === key && !showProfit && !(invitedOpen && key === 'company')
                 ? 'bg-white text-etyme-ink shadow-sm'
                 : 'text-etyme-muted hover:text-etyme-ink'
             }`}
@@ -1223,19 +1235,32 @@ export default function BenchPage() {
             {label}
           </button>
         ))}
+        {readsBench && askedPeople.length > 0 && (
+          <button
+            data-invited-tab=""
+            onClick={() => { setScopeChosen(true); setScope('company'); setProfitOpen(false); setInvitedOpen(true) }}
+            className={`px-3.5 py-1.5 text-[12px] font-medium rounded transition-colors ${
+              invitedOpen && scope === 'company' && !showProfit ? 'bg-white text-etyme-ink shadow-sm' : 'text-etyme-muted hover:text-etyme-ink'
+            }`}
+          >
+            {invitedTabLabel(askedPeople.filter((a) => a.consent === 'INVITED').length || askedPeople.length)}
+          </button>
+        )}
         {readsProfit && (
           <button
-            onClick={() => setProfitOpen(true)}
+            onClick={() => { setProfitOpen(true); setInvitedOpen(false) }}
             className={`px-3.5 py-1.5 text-[12px] font-medium rounded transition-colors ${
               showProfit ? 'bg-white text-etyme-ink shadow-sm' : 'text-etyme-muted hover:text-etyme-ink'
             }`}
           >
-            Bench profit
+            Bench performance
           </button>
         )}
       </div>
       )}
 
+      {/* Bench Burn sits on Bench performance (decision 213), not above the table. */}
+      {showProfit && burnData && burnData.benchSize > 0 && <BenchBurnPanel data={burnData} />}
       {showProfit && <BenchProfit />}
 
       {clientRefused.ok && !readsBench && !showProfit && (
@@ -1246,14 +1271,9 @@ export default function BenchPage() {
 
       <div className={showProfit || !asksBench ? 'hidden' : undefined}>
 
-      {/* Who may ask, resend or copy a link, where this seat may not (layer five, b). */}
-      {scope !== 'payroll' && !session.loading && !writesBench && (
-        <p role="status" className="text-[12px] text-etyme-muted mb-6">{whoAsks}</p>
-      )}
-
       {/* Stats row */}
       {scope !== 'payroll' && !loading && (entries.length > 0 || askedPeople.length > 0) && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-6 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 mb-6">
           {onBenchCount != null
             ? <Stat label="On the bench" value={onBenchCount} />
             : <Stat label="Total" value={stats.total} />}
@@ -1268,12 +1288,6 @@ export default function BenchPage() {
       {/* Bench burn panel — visible only if the user has cost permission.
           Burn is about people a firm pays to sit on a bench, which is the
           listing side; a roster's own cost is payroll and not this number. */}
-      {scope !== 'payroll' && burnData && burnData.benchSize > 0 && (
-        <BenchBurnPanel data={burnData} />
-      )}
-      {scope !== 'payroll' && !readsPay && (
-        <p className="text-[12px] text-etyme-muted mb-6">{BURN_READ_BY}</p>
-      )}
 
       {/* Our bench, for the firm's managers and HR: who is coming off a
           project, who is between projects, and the moves between the
@@ -1285,37 +1299,7 @@ export default function BenchPage() {
         </div>
       )}
 
-      {/* "What we need" at the top of Partner bench, and what the firms
-          we trade with ask for at the top of Our bench (BenchWant). */}
-      {scope === 'network' && (
-        <WhatWeNeed onSaid={(said) => { setToast({ message: said.text, type: said.ok ? 'success' : 'error' }); setTimeout(() => setToast(null), 6000) }} />
-      )}
-      {scope === 'company' && <WhatPartnersNeed />}
-      {/* "Send who is available" (D-005 a): the listed bench as one letter to
-          customers or suppliers, raised as one card for a yes. */}
-      {scope === 'company' && <WhoIsAvailable permissions={session.permissions} companyKind={session.company?.kind} pluginsOn={session.company?.pluginsOn} />}
-
-      {scope === 'company' && ended.length > 0 && (
-        <section className="mb-6 bg-etyme-surface border border-etyme-rule rounded-lg divide-y divide-etyme-rule">
-          <p className="px-4 py-2 text-[11px] uppercase tracking-wide text-etyme-muted">Stay ended</p>
-          {ended.map((e) => (
-            <div key={e.listingId} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[13px] text-etyme-ink"><span className="font-medium">{e.name}</span> · {e.says}</span>
-              {writesBench && !offersSend(e) && (
-                <span className="basis-full text-[12px] text-etyme-muted">{sampleRowSays(e.name)}</span>
-              )}
-              {writesBench && offersSend(e) && <span className="flex gap-3">
-                <button onClick={() => nudge(e.listingId, false)} disabled={busyRow === e.listingId}
-                  className="text-[12px] text-etyme-action hover:underline disabled:opacity-40">Ask to renew</button>
-                <button onClick={() => nudge(e.listingId, true)} disabled={busyRow === e.listingId}
-                  className="text-[12px] text-etyme-action hover:underline disabled:opacity-40">Copy link</button>
-              </span>}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {scope === 'company' && askedPeople.length > 0 && (
+      {scope === 'company' && invitedOpen && askedPeople.length > 0 && (
         <section className="mb-6 bg-etyme-surface border border-etyme-rule rounded-lg divide-y divide-etyme-rule">
           <p className="px-4 py-2 text-[11px] uppercase tracking-wide text-etyme-muted">{ASKED_HEADING}</p>
           {askedPeople.map((a) => (
@@ -1349,7 +1333,7 @@ export default function BenchPage() {
         </section>
       )}
 
-      {scope === 'payroll' ? (
+      {scope === 'company' && invitedOpen ? null : scope === 'payroll' ? (
         <RosterSurface
           rows={roster}
           summary={rosterSays}
@@ -1398,7 +1382,7 @@ export default function BenchPage() {
                 setToast({ message: `Share ${count} consultant${count !== 1 ? 's' : ''} — coming soon`, type: 'success' })
                 setTimeout(() => setToast(null), 3000)
               }}
-              className="chip chip--action text-[10px] hover:opacity-80"
+              className="chip chip--action text-[11px] hover:opacity-80"
             >
               Share ({selected.size})
             </button>
@@ -1415,7 +1399,7 @@ export default function BenchPage() {
                   setTimeout(() => setToast(null), 6000)
                 }
               }}
-              className="chip chip--verified text-[10px] hover:opacity-80"
+              className="chip chip--verified text-[11px] hover:opacity-80"
             >
               Submit ({selected.size})
             </button>
@@ -1458,6 +1442,42 @@ export default function BenchPage() {
           </div>
         }
       />
+      )}
+
+      {/* Secondary blocks below the main table (decision 213). */}
+      {!invitedOpen && (
+        <div className="mt-8">
+      {/* "What we need" at the top of Partner bench, and what the firms
+          we trade with ask for at the top of Our bench (BenchWant). */}
+      {scope === 'network' && (
+        <WhatWeNeed onSaid={(said) => { setToast({ message: said.text, type: said.ok ? 'success' : 'error' }); setTimeout(() => setToast(null), 6000) }} />
+      )}
+      {scope === 'company' && <WhatPartnersNeed />}
+      {/* "Send who is available" (D-005 a): the listed bench as one letter to
+          customers or suppliers, raised as one card for a yes. */}
+      {scope === 'company' && <WhoIsAvailable permissions={session.permissions} companyKind={session.company?.kind} pluginsOn={session.company?.pluginsOn} />}
+
+      {scope === 'company' && ended.length > 0 && (
+        <section className="mb-6 bg-etyme-surface border border-etyme-rule rounded-lg divide-y divide-etyme-rule">
+          <p className="px-4 py-2 text-[11px] uppercase tracking-wide text-etyme-muted">Stay ended</p>
+          {ended.map((e) => (
+            <div key={e.listingId} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] text-etyme-ink"><span className="font-medium">{e.name}</span> · {e.says}</span>
+              {writesBench && !offersSend(e) && (
+                <span className="basis-full text-[12px] text-etyme-muted">{sampleRowSays(e.name)}</span>
+              )}
+              {writesBench && offersSend(e) && <span className="flex gap-3">
+                <button onClick={() => nudge(e.listingId, false)} disabled={busyRow === e.listingId}
+                  className="text-[12px] text-etyme-action hover:underline disabled:opacity-40">Ask to renew</button>
+                <button onClick={() => nudge(e.listingId, true)} disabled={busyRow === e.listingId}
+                  className="text-[12px] text-etyme-action hover:underline disabled:opacity-40">Copy link</button>
+              </span>}
+            </div>
+          ))}
+        </section>
+      )}
+
+        </div>
       )}
       </div>
 
@@ -1558,7 +1578,7 @@ function RosterSurface({
         const { text, cls } = standingChip(row)
         return (
           <div>
-            <span className={`chip text-[9px] ${cls}`}>{text}</span>
+            <span className={`chip text-[11px] ${cls}`}>{text}</span>
             <p className="text-[11px] text-etyme-muted mt-1">{row.says}</p>
           </div>
         )
@@ -1588,10 +1608,10 @@ function RosterSurface({
         ) : (
           <div className="flex gap-1 flex-wrap">
             {row.skills.slice(0, 3).map((s) => (
-              <span key={s} className="chip chip--passive text-[9px]">{s}</span>
+              <span key={s} className="chip chip--passive text-[11px]">{s}</span>
             ))}
             {row.skills.length > 3 && (
-              <span className="text-[10px] text-etyme-faint">+{row.skills.length - 3}</span>
+              <span className="text-[11px] text-etyme-faint">+{row.skills.length - 3}</span>
             )}
           </div>
         ),
@@ -1612,7 +1632,7 @@ function RosterSurface({
       label: 'Marketable',
       render: (row) =>
         row.mayMarket ? (
-          <span className="chip chip--verified text-[9px]">Listed</span>
+          <span className="chip chip--verified text-[11px]">Listed</span>
         ) : (
           <button
             onClick={(e) => { e.stopPropagation(); onNeedsListing(row.marketSays) }}
@@ -1646,7 +1666,7 @@ function RosterSurface({
       {summary && !loading && (
         <div className="panel mb-6">
           <p className="text-body-sm text-etyme-ink">{summary.says}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
             <Stat label="On your payroll" value={summary.total} />
             <Stat label="On a project" value={summary.onProject} tone="verified" />
             <Stat label="Free to allocate" value={summary.betweenProjects} tone="attention" />
@@ -1709,10 +1729,10 @@ function BenchBurnPanel({ data }: { data: BurnData }) {
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
           <div>
-            <div className="stat-label text-[9px] mb-0.5">Bench Cost</div>
-            <h3 className="text-base font-serif font-medium text-etyme-ink">
+            <div className="stat-label text-[11px] mb-0.5">Bench Cost</div>
+            <h2 className="text-base font-serif font-medium text-etyme-ink">
               Bench Burn
-            </h3>
+            </h2>
           </div>
           <button
             onClick={() => setExpanded(!expanded)}
@@ -1726,51 +1746,51 @@ function BenchBurnPanel({ data }: { data: BurnData }) {
         {data.totals.map((t) => (
           <div key={t.currency} className="mb-4">
             {data.totals.length > 1 && (
-              <div className="stat-label text-[9px] mb-1">
+              <div className="stat-label text-[11px] mb-1">
                 Paid in {t.currency} · {t.count} {t.count === 1 ? 'person' : 'people'}
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-2">
               <div>
-                <div className="stat-label text-[9px] mb-0.5">Daily Burn</div>
+                <div className="stat-label text-[11px] mb-0.5">Daily Burn</div>
                 <div className="text-2xl font-serif font-medium text-etyme-attention tabular-nums">
                   {compact(t.dailyCents, t.currency)}
                 </div>
-                <div className="text-[10px] text-etyme-faint">per working day</div>
+                <div className="text-[11px] text-etyme-faint">per working day</div>
               </div>
               <div>
-                <div className="stat-label text-[9px] mb-0.5">Weekly</div>
+                <div className="stat-label text-[11px] mb-0.5">Weekly</div>
                 <div className="text-xl font-serif font-medium text-etyme-ink tabular-nums">
                   {compact(t.weeklyCents, t.currency)}
                 </div>
-                <div className="text-[10px] text-etyme-faint">5-day week</div>
+                <div className="text-[11px] text-etyme-faint">5-day week</div>
               </div>
               <div>
-                <div className="stat-label text-[9px] mb-0.5">Monthly</div>
+                <div className="stat-label text-[11px] mb-0.5">Monthly</div>
                 <div className="text-xl font-serif font-medium text-etyme-ink tabular-nums">
                   {compact(t.monthlyCents, t.currency)}
                 </div>
-                <div className="text-[10px] text-etyme-faint">22 working days</div>
+                <div className="text-[11px] text-etyme-faint">22 working days</div>
               </div>
               <div>
-                <div className="stat-label text-[9px] mb-0.5">Total to Date</div>
+                <div className="stat-label text-[11px] mb-0.5">Total to Date</div>
                 <div className="text-xl font-serif font-medium text-etyme-attention tabular-nums">
                   {compact(t.toDateCents, t.currency)}
                 </div>
-                <div className="text-[10px] text-etyme-faint">since bench start</div>
+                <div className="text-[11px] text-etyme-faint">since bench start</div>
               </div>
             </div>
 
             {/* Tier breakdown, in this currency */}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px]">
               <div className="flex items-center gap-1.5">
-                <span className="chip chip--verified text-[9px]">{TIER_WORD.RETAINED}</span>
+                <span className="chip chip--verified text-[11px]">{TIER_WORD.RETAINED}</span>
                 <span className="text-etyme-muted">
                   {t.retained.count} · {compact(t.retained.dailyCents, t.currency)}/day
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="chip chip--action text-[9px]">{TIER_WORD.MARKETING}</span>
+                <span className="chip chip--action text-[11px]">{TIER_WORD.MARKETING}</span>
                 <span className="text-etyme-muted">
                   {t.marketing.count} · {compact(t.marketing.dailyCents, t.currency)}/day
                 </span>
@@ -1780,7 +1800,7 @@ function BenchBurnPanel({ data }: { data: BurnData }) {
             {/* Visual burn bar: shares inside one currency only */}
             {t.dailyCents > 0 && (
               <div className="mt-3">
-                <div className="flex items-center gap-2 text-[10px] text-etyme-faint mb-1">
+                <div className="flex items-center gap-2 text-[11px] text-etyme-faint mb-1">
                   <span>Retained share of daily burn</span>
                 </div>
                 <div className="h-2 rounded-full bg-etyme-canvas overflow-hidden flex">
@@ -1812,13 +1832,13 @@ function BenchBurnPanel({ data }: { data: BurnData }) {
       {expanded && topBurners.length > 0 && (
         <div className="border-t border-etyme-rule">
           <div className="px-5 py-3">
-            <div className="stat-label text-[9px] mb-2">Highest Daily Cost</div>
+            <div className="stat-label text-[11px] mb-2">Highest Daily Cost</div>
             <div className="space-y-2">
               {topBurners.map((e, i) => (
                 <div key={e.personId} className="flex items-center gap-3 text-[12px]">
-                  <span className="w-4 text-etyme-faint font-mono text-[10px]">{i + 1}</span>
+                  <span className="w-4 text-etyme-faint font-mono text-[11px]">{i + 1}</span>
                   <div className="w-6 h-6 rounded-full bg-etyme-attention/10 text-etyme-attention
-                                  text-[9px] font-bold flex items-center justify-center flex-shrink-0">
+                                  text-[11px] font-bold flex items-center justify-center flex-shrink-0">
                     {e.personName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1837,7 +1857,7 @@ function BenchBurnPanel({ data }: { data: BurnData }) {
                     <span className="text-etyme-faint text-[11px] hidden md:inline">
                       {e.daysOnBench}d on bench
                     </span>
-                    <span className="text-etyme-attention/70 text-[11px] hidden lg:inline">
+                    <span className="text-etyme-attention text-[11px] hidden lg:inline">
                       {compact(e.toDateCents, e.currency)} burned
                     </span>
                   </div>
@@ -1862,3 +1882,4 @@ function OurBenchGate({ firmName, permissions, roleName }: { firmName: string; p
   if (!manager && !hr) return null
   return <OurBench firmName={firmName} drawsSignIn={drawsSignInLine(permissions)} />
 }
+

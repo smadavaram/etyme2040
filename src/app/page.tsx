@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next'
+import type { ReactNode } from 'react'
 import { SiteHeader } from '@/lib/public-site/frame'
+import { ProofVideo } from '@/lib/public-site/proof-video'
 import { SkeletonFooter } from '@/lib/public-site/skeleton'
 import { homeSample } from '@/lib/public-site/home-sample'
 import { HomeAsk, RoleLink } from '@/lib/public-site/home-ask'
@@ -47,13 +49,14 @@ export const dynamic = 'force-dynamic'
 
 const SAMPLE = homeSample()
 
-const GELASIO = { fontFamily: 'var(--font-gelasio), Georgia, serif' } as const
+const GELASIO = { fontFamily: 'var(--serif)' /* decision 213: the brand kit's one headline stack */ } as const
 const WRAP = 'mx-auto max-w-6xl px-4 sm:px-6'
 const PRIMARY = 'inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-etyme-action px-6 py-3 text-[16px] font-semibold text-white shadow-[0_6px_20px_rgba(82,40,255,.22)] hover:opacity-90'
 const SECONDARY = 'inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-etyme-rule px-6 py-3 text-[16px] font-semibold text-etyme-ink hover:border-etyme-ink'
 const CARD = 'rounded-[18px] border border-etyme-rule bg-etyme-raised'
 /** On the violet hero the one primary is the white pill (decision 162's prototype); it is the hero's Start free. */
-const HERO_PRIMARY = 'inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-etyme-raised px-6 py-3 text-[16px] font-semibold text-etyme-action-press shadow-[0_6px_20px_rgba(31,30,29,.18)] hover:bg-etyme-canvas'
+// Decision 213 (item 1): the violet fill is the primary buy button's alone, so the hero is ink and its Start free is the one filled violet button.
+const HERO_PRIMARY = PRIMARY
 const HERO_SECONDARY = 'inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-white/70 px-6 py-3 text-[16px] font-semibold text-white hover:bg-white/10'
 const LINK = 'inline-flex min-h-11 items-center font-semibold text-etyme-action-press underline underline-offset-4'
 
@@ -63,14 +66,25 @@ const ROLE_ICONS = [
   <g key="c"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></g>,
 ]
 
+/** Decision 213 (item 1): the status icons, drawn in the brand's stroke style. */
+const CUE_ICONS: Record<string, ReactNode> = {
+  rows: <g><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18" /></g>,
+  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" />,
+  lock: <g><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></g>,
+  check: <path d="M20 6 9 17l-5-5" />,
+  pause: <g><path d="M9 5v14M15 5v14" /></g>,
+  stop: <g><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></g>,
+}
+const CUE_TONE: Record<string, string> = { verified: 'text-etyme-verified', attention: 'text-etyme-attention', danger: 'text-etyme-danger' }
+
 export default function LandingPage() {
   return (
-    <div className="min-h-screen overflow-x-hidden [html:has(&)]:scroll-pt-[120px] bg-etyme-canvas text-[17px] leading-[1.6] text-etyme-ink">
+    <div className="min-h-screen [overflow-x:clip] [html:has(&)]:scroll-pt-[72px] bg-etyme-canvas text-[17px] leading-[1.6] text-etyme-ink">
       <SiteHeader button={START_FREE} links={HOME_NAV} />
 
       <main id="top">
         {/* Hero */}
-        <div data-hero="" className="relative overflow-hidden bg-gradient-to-br from-etyme-action-press via-etyme-action to-etyme-action text-white">
+        <div data-hero="" className="relative overflow-hidden bg-etyme-ink text-white">
           <div className={`${WRAP} grid items-center gap-10 pb-12 pt-10 sm:pb-16 sm:pt-16 min-[960px]:grid-cols-[1.05fr_1fr]`}>
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/15 px-3.5 py-1.5 text-[13.5px] font-semibold">
@@ -80,7 +94,7 @@ export default function LandingPage() {
                 {HERO.line1} <em className="italic text-etyme-canvas">{HERO.line2}</em>
               </h1>
               <p className="mt-5 max-w-[620px] text-[18px] leading-[1.6] text-white/90">{HERO.sub}</p>
-              <p className="mt-4 max-w-[620px] rounded-xl border border-white/30 bg-white/10 px-[18px] py-3 text-[16px] font-semibold">{HERO.offer}</p>
+              <p data-offer="" className="mt-4 inline-flex items-center gap-2 text-[16px] font-semibold">{/* Decision 213: a check-marked line sized to its text, never a box that reads as an input */}<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>{HERO.offer}</p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <a href={START_FREE.href} className={`${HERO_PRIMARY} max-sm:flex-1`}>{START_FREE.t}</a>
                 <a href="#desks" className={`${HERO_SECONDARY} max-sm:flex-1`}>{HERO.seeRole}</a>
@@ -92,30 +106,32 @@ export default function LandingPage() {
             <div aria-label={PREVIEW.tag} className="min-w-0 overflow-hidden rounded-2xl bg-etyme-raised text-etyme-ink shadow-[0_30px_80px_rgba(31,30,29,.35)] min-[960px]:-rotate-1">
               <div className="flex items-center gap-1.5 border-b border-etyme-rule bg-etyme-surface px-4 py-2.5">
                 <i aria-hidden="true" className="h-2 w-2 rounded-full bg-etyme-sunk" /><i aria-hidden="true" className="h-2 w-2 rounded-full bg-etyme-sunk" /><i aria-hidden="true" className="h-2 w-2 rounded-full bg-etyme-sunk" />
-                <span className="ml-2 truncate font-mono text-[11.5px] text-etyme-muted">{SAMPLE.company} · {PREVIEW.bar}</span>
+                <span className="ml-2 min-w-0 break-words font-mono text-[11.5px] text-etyme-muted">{SAMPLE.company} · {PREVIEW.bar}</span>
               </div>
               <div className="grid gap-3 p-4">
-                <table className="w-full table-fixed overflow-hidden rounded-[10px] border border-etyme-rule text-[12.5px]">
-                  <thead className="bg-etyme-surface font-mono text-[10px] uppercase tracking-wide text-etyme-muted">
+                {/* Decision 213 (item 4): a demo supplier's name is never cut; it wraps, and the figures keep their own width. */}
+                <table className="w-full overflow-hidden rounded-[10px] border border-etyme-rule text-[12.5px]">
+                  <thead className="bg-etyme-surface font-mono text-[11px] uppercase tracking-wide text-etyme-muted">
                     <tr>{SAMPLE.questions[0].head.map((h, i) => <th key={h} className={`px-2.5 py-2 font-semibold ${i > 0 ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr>
                   </thead>
                   <tbody className="tabular-nums">
                     {SAMPLE.questions[0].rows.slice(0, 3).map((r) => (
-                      <tr key={r[0]} className="border-t border-etyme-rule">{r.map((c, i) => <td key={i} className={`truncate px-2.5 py-2 ${i === 0 ? 'font-semibold' : 'text-right'}`}>{c}</td>)}</tr>
+                      <tr key={r[0]} className="border-t border-etyme-rule">{r.map((c, i) => <td key={i} className={`px-2.5 py-2 ${i === 0 ? 'break-words font-semibold' : 'whitespace-nowrap text-right'}`}>{c}</td>)}</tr>
                     ))}
                   </tbody>
                 </table>
-                <p className="rounded-[10px] bg-etyme-action/10 px-3 py-2 text-[13px] text-etyme-action-press"><b className="font-semibold">{ASK.kicker}:</b> {SAMPLE.questions[2].question}</p>
-                <p className="text-right font-mono text-[10.5px] text-etyme-muted">{PREVIEW.tag}</p>
+                <p className="rounded-[10px] bg-etyme-sunk px-3 py-2 text-[13px] text-etyme-ink"><b className="font-semibold">{ASK.kicker}:</b> {SAMPLE.questions[2].question}</p>
+                <p className="text-right font-mono text-[11px] text-etyme-muted">{PREVIEW.tag}</p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* The in-page bar (decision 162): sticks under the header */}
-        <nav aria-label="On this page" className="sticky top-[68px] z-30 border-b border-etyme-rule bg-etyme-raised">
-          <div className={`${WRAP} flex gap-6 overflow-x-auto [scrollbar-width:none]`}>
-            {PAGE_BAR.map((l) => <a key={l.href} href={l.href} className="inline-flex min-h-12 items-center whitespace-nowrap text-[14.5px] font-medium text-etyme-muted hover:text-etyme-ink">{l.t}</a>)}
+        {/* The in-page links (decision 162), restyled by decision 213 as section navigation: a labeled row of chips in the page, not a second bar */}
+        <nav aria-label="On this page" data-section-nav="" className="bg-etyme-canvas">
+          <div className={`${WRAP} flex flex-wrap items-center gap-x-4 gap-y-1 py-3`}>
+            <span className="mr-1 whitespace-nowrap font-mono text-[11px] uppercase tracking-wide text-etyme-muted">On this page</span>
+            {PAGE_BAR.map((l) => <a key={l.href} href={l.href} className="inline-flex min-h-11 items-center whitespace-nowrap text-[14px] font-medium text-etyme-ink underline decoration-etyme-rule underline-offset-4 hover:decoration-etyme-ink">{l.t}</a>)}
           </div>
         </nav>
 
@@ -129,7 +145,7 @@ export default function LandingPage() {
             {ROLES.cards.map((c, i) => (
               <article key={c.h} className={`flex flex-col px-6 py-6 ${CARD}`}>
                 <div className="mb-3 flex items-center gap-3">
-                  <div aria-hidden="true" className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-etyme-action/10 text-etyme-action-press">
+                  <div aria-hidden="true" className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-etyme-sunk text-etyme-ink">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ROLE_ICONS[i]}</svg>
                   </div>
                   <h3 className="text-[21px] font-semibold" style={GELASIO}>{c.h}</h3>
@@ -139,6 +155,8 @@ export default function LandingPage() {
               </article>
             ))}
           </div>
+          {/* Decision 213 (item 6): the three doors, linked from where the reader picks a role */}
+          <p className="mt-6"><a href="/get-started" data-get-started="" className={LINK}>See the three ways to start</a></p>
         </PublicSection>
 
         {/* The pain, in the buyer's words; the plain incumbent; the fix in one line (2026-12-04) */}
@@ -156,33 +174,52 @@ export default function LandingPage() {
         </PublicSection>
 
         {/* Ask Etyme: the question, the answer, then the same record in chat */}
-        <PublicSection id="ask" tone="surface" eyebrow={ASK.kicker} heading={ASK.heading} lead={ASK.lead}
+        <PublicSection id="ask" tone="surface" eyebrow={ASK.kicker} heading={ASK.heading}
           links={[{ t: ASK.cta, href: START_FREE.href }]} note={ASK.ctaLine}>
           {/* Opens on the held invoices, the question the hero shows: the pay answer says the demo totals, and those are said once, in the proof (decision 210) */}
+          {/* Decision 213 (item 1): status badges lead, not a paragraph */}
+          <ul aria-label={ASK.kicker} className="mb-6 mt-6 flex flex-wrap gap-2">
+            {ASK.cues.map((c) => (
+              <li key={c.t} data-cue="" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-etyme-rule bg-etyme-raised px-3.5 py-1.5 text-[14px] font-semibold text-etyme-ink">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="flex-none text-etyme-verified">{CUE_ICONS[c.icon]}</svg>
+                <span>{c.t}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="max-w-[720px] text-[16px] text-etyme-ink/85">{ASK.lead}</p>
           <HomeAsk sample={SAMPLE} startOn="held" />
-          <p className="mt-6 max-w-[720px] text-[16.5px] text-etyme-ink/85">{ASK.doorsNote}</p>
         </PublicSection>
 
         {/* Proof: the demo company, labeled demo, its figures read from the seed; the guarantee; what Etyme does not do yet */}
-        <PublicSection id="proof" tone="ink" eyebrow={GUARANTEE.kicker} heading={GUARANTEE.heading} lead={GUARANTEE.sub}
+        <PublicSection id="proof" tone="ink" eyebrow={GUARANTEE.kicker} heading={GUARANTEE.heading}
           links={[{ t: GUARANTEE.cta, href: START_FREE.href }]} note={GUARANTEE.ctaLine}>
+          <div className="mt-8"><ProofVideo /></div>
           <div aria-label={SAMPLE.company} className="mt-8">
             <span className="inline-block rounded-full border border-etyme-canvas/40 px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide">{GUARANTEE.demoTag}</span>
             <p className="mt-3 text-[16px] text-etyme-canvas/85">{SAMPLE.company}</p>
-            <dl className="mt-3 grid gap-4 sm:grid-cols-3">
+            <ul className="mt-3 grid gap-4 sm:grid-cols-3">
               {[SAMPLE.proof.contractors, SAMPLE.proof.suppliers, ...(SAMPLE.proof.spend ? [SAMPLE.proof.spend] : [])].map((f) => (
-                <div key={f} data-proof-figure=""><dt className="sr-only">{GUARANTEE.demoTag}</dt><dd className="text-[26px] font-semibold leading-[1.15]" style={GELASIO}>{f}</dd></div>
+                <li key={f} data-proof-figure="" className="text-[26px] font-semibold leading-[1.15]" style={GELASIO}>{f}{f === SAMPLE.proof.spend && <span data-proof-label="" className="block text-[14px] font-normal text-etyme-canvas/85" style={{ fontFamily: 'inherit' }}>{PREVIEW.spendLabel}</span>}</li>
               ))}
-            </dl>
+            </ul>
           </div>
-          <ol className="mt-8 grid">
-            {GUARANTEE.items.map((t, i) => (
-              <li key={t} className={`grid gap-1.5 py-6 sm:grid-cols-[64px_1fr] sm:gap-4 ${i > 0 ? 'border-t border-etyme-canvas/25' : ''}`}>
-                <span className="text-[30px] leading-[1.1] text-etyme-canvas/75" style={GELASIO}>{`0${i + 1}`}</span>
-                <p className="max-w-[680px] text-[18px] leading-[1.6]">{t}</p>
-              </li>
-            ))}
+          {/* Decision 213 (item 1): each guarantee under its status badge */}
+          <ol className="mt-8 grid gap-[18px] min-[860px]:grid-cols-3">
+            {GUARANTEE.items.map((t, i) => {
+              const c = GUARANTEE.cues[i]
+              return (
+                <li key={t} className="flex flex-col gap-3 rounded-[18px] border border-etyme-canvas/25 px-6 py-6">
+                  <span data-cue="" className="inline-flex w-fit items-center gap-1.5 rounded-full bg-etyme-raised px-3 py-1 text-[13px] font-semibold text-etyme-ink">
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className={`flex-none ${CUE_TONE[c.tone]}`}>{CUE_ICONS[c.icon]}</svg>
+                    <span>{c.badge}</span>
+                  </span>
+                  <p className="text-[17px] leading-[1.55]">{t}</p>
+                </li>
+              )
+            })}
           </ol>
+          {/* Decision 213 (item 1): the badges lead; the sentence follows them. */}
+          <p className="mt-8 max-w-[720px] text-[17px] text-etyme-canvas/85">{GUARANTEE.sub}</p>
         </PublicSection>
 
         {/* ⑤ Honesty (decision 210): what Etyme does not do yet, its own block */}

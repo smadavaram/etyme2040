@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  /* Tap targets (WCAG 2.2, 2.5.8; decision 213, audit item 16): every box and radio is at least 24px. */
+  input[type='checkbox'], input[type='radio'] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+
   /* ------------------------------------------------------------------------
      Etyme brand kit — design tokens. Adopted 2026-09-26.
      Values from brand-kit/tokens.css on the production remote
@@ -21,6 +27,7 @@
     --muted:#6B6862;    /* secondary text, table body labels */
     --faint:#9C9891;    /* eyebrows, column headers, placeholders */
     --rule:#E3DFD5;     /* borders and dividers */
+    --edge:#86827A;     /* decision 213: a control's edge, 3:1 on canvas, surface and raised (WCAG 1.4.11) */
 
     /* Brand strength — logo, primary buttons, focus ring */
     --violet:#5228FF; --orange:#E16400; --green:#00C800;
@@ -81,6 +88,7 @@
     --color-action:  var(--violet-p);   /* text, links, chips, active nav */
     --color-action-fill: var(--violet); /* filled controls only */
     --color-attention: var(--orange-p);
+    --color-attention-text: #A04E1F; /* attention as small text, 5.5:1 on white (213) */
     /* Verified stays ours. The kit proposes #2F7D3E, which scores 4.46:1 on
        the verified chip's own wash where our sage scores 4.94:1 — the chip is
        the most-read small text in the product and the kit's green takes it
@@ -177,7 +185,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     padding: 2px 8px;
     border-radius: var(--r-chip);
@@ -190,23 +198,23 @@
      danger 4.83:1, attention 3.62:1 (large-text grade, and the chip is set
      in 600 weight caps — it was 3.62 before the kit too and did not move). */
   .chip--action    { background: var(--violet-wash); color: var(--color-action);    border: 1px solid var(--violet-line); }
-  .chip--attention { background: var(--orange-wash); color: var(--color-attention); border: 1px solid var(--orange-line); }
+  .chip--attention { background: var(--orange-wash); color: var(--color-attention-text); border: 1px solid var(--orange-line); }
   .chip--verified  { background: var(--green-wash);  color: var(--color-verified);  border: 1px solid var(--green-line); }
   .chip--danger    { background: var(--danger-wash); color: var(--color-danger);    border: 1px solid var(--danger-line); }
   .chip--passive   { background: var(--canvas);      color: var(--color-muted);     border: 1px solid var(--color-rule); }
 
-  /* Eyebrow label — 10px uppercase letter-spaced */
+  /* Eyebrow label — 11px (floor, decision 213) uppercase letter-spaced */
   .eyebrow {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--color-faint);
+    color: var(--color-muted);
   }
 
   /* Lbl — same concept, sometimes action-colored */
   .lbl {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -222,11 +230,11 @@
   }
 
   .stat-label {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--color-faint);
+    color: var(--color-muted);
   }
 
   /* Pill — inline tag. Distinguished from chip: no border, smaller, looser. */
@@ -251,10 +259,10 @@
     z-index: 1;
     background: var(--color-surface);
     text-align: left;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 0.13em;
     text-transform: uppercase;
-    color: var(--color-faint);
+    color: var(--color-muted);
     font-weight: 600;
     padding: 9px 12px;
     border-bottom: 1px solid var(--color-rule);
@@ -270,6 +278,12 @@
 
   .data-table tbody tr:last-child td {
     border-bottom: none;
+  }
+
+  /* A row action is at least 24px tall, 44px at phone width (WCAG 2.2, r3 defect 16). */
+  .data-table td button { min-height: 24px; }
+  @media (max-width: 639px) {
+    .data-table td button { min-height: 44px; }
   }
 
   .data-table tbody tr {
@@ -388,13 +402,17 @@
     line-height: 1.4;
     color: var(--color-ink);
     background: var(--color-raised);
-    border: 1px solid var(--color-rule);
+    border: 1px solid var(--edge);
     border-radius: var(--r);
     transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
   }
 
   .input::placeholder {
-    color: var(--color-faint);
+    color: var(--muted);
+  }
+  /* Decision 213: every placeholder meets 4.5:1 on its field. */
+  input::placeholder, textarea::placeholder {
+    color: var(--muted);
   }
 
   .input:focus {
@@ -493,4 +511,20 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+}
+
+/* Decision 213 (WCAG 2.5.8): a stand-alone link is a 44px target. */
+.tap, a[data-powered-by] {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+/* Decision 213 (contrast): the edge of every text field, select and text
+   area meets 3:1 against the page (WCAG 1.4.11). Unlayered so it holds over a
+   divider-colored border utility; focus keeps its own brand color. */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=submit]):not([type=button]):not(:focus),
+select:not(:focus),
+textarea:not(:focus) {
+  border-color: var(--edge);
 }

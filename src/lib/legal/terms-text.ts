@@ -49,7 +49,7 @@ A company account must be opened with a work email address. A personal email add
 
 ## 3. Accounts and company access
 
-**Business Users.** Business Users sign in with their employer's Microsoft or Google account, with an email link, or with an email address and password. A Business User's access belongs to the Customer that granted it. An owner or administrator at that Customer can suspend or end it at any time.
+**Business Users.** Business Users sign in with their employer's Microsoft or Google account, or with an email address and password. A Business User's access belongs to the Customer that granted it. An owner or administrator at that Customer can suspend or end it at any time.
 
 **Workers.** A Worker's account belongs to the Worker, not to any Supplier that invited them. It stays with the Worker if they work through a different Supplier.
 
@@ -119,7 +119,7 @@ Each automated action is logged with a plain-English reason and a note saying wh
 
 ## 9. Fees
 
-The Services are free while they are being tested. No price has been set. Any price, and the terms that go with it, will be given to you in writing before it applies to you.
+A Customer's account is free for 60 days. After that, the Customer pays one of three monthly plans: Tier 1, $49 a month for 3 seats; Tier 2, $99 a month for 10 seats; Tier 3, $199 a month for 25 seats. Workers, clients and viewers are free. On day 61, an unpaid account becomes read-only. Nothing is deleted. A Customer may cancel at any time.
 
 ## 10. Data
 

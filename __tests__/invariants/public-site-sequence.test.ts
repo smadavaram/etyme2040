@@ -80,7 +80,11 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 /** A link into the middle of another page: a path, then a #. A bare #section is this page's own. */
-const intoAnotherPage = (href: string) => /^\/[^#]*#/.test(href)
+// Decision 213 ruled two kinds of section link: the header's home sections
+// (/#desks, /#ask, /#price), opened from any page, and the fees and
+// cancellation terms (/terms#fees), linked from /pricing and the footer.
+const RULED_213 = new Set(['/#desks', '/#ask', '/#price', '/terms#fees'])
+const intoAnotherPage = (href: string) => /^\/[^#]*#/.test(href) && !RULED_213.has(href)
 
 /** The words of a rendered page, one line per element that holds text. */
 function linesOf(page: string): string[] {
@@ -147,7 +151,7 @@ describe('The four steps are the one spine of the site', () => {
       ['How Etyme works', '/docs'], ['Job', '/requisitions'], ['Submissions', '/submissions'], ['Timesheets', '/timesheets'],
     ])
     expect(MODULES.map((m) => [m.next.t, m.next.href])).toEqual([
-      ['Submissions', '/submissions'], ['Timesheets', '/timesheets'], ['Invoices', '/invoices'], ['Sign up', '/signup'],
+      ['Submissions', '/submissions'], ['Timesheets', '/timesheets'], ['Invoices', '/invoices'], ['Sign up', '/signup?type=client'],
     ])
     expect(DOCS_HOME.title).toBe(MODULES[0].prev.t)
   })

@@ -6,6 +6,7 @@ import { Chip, ErrorState, IconAction, LoadingState, PageHead, RefusedState } fr
 import { readJson, isRefusal } from '@/lib/read-response'
 import { PlanPanel } from '@/components/settings/plan-panel'
 import { BillingPanel } from '@/components/settings/billing-panel'
+import { AbsorbPanel } from '@/components/settings/absorb-panel'
 import { centsWords, type BillingView } from '@/lib/money/pricing-flow'
 import { formatDay } from '@/lib/format-date'
 import type { FirmStatement, StatementBadge } from '@/lib/money/etyme-statement'
@@ -14,7 +15,7 @@ type Line = { id: string; description: string; amountCents: number }
 type Note = { id: string; number: string; reason: string; amountCents: number; issuedAt: string }
 type Inv = { id: string; number: string; periodStart: string; status: 'ISSUED' | 'PAID'; totalCents: number; dueAt: string; paidAt: string | null; payLinkUrl?: string | null; lines: Line[]; creditNotes: Note[] }
 type Stmt = FirmStatement
-type Data = { billing: BillingView; invoices: Inv[]; statements: Stmt[]; mayBuy: boolean; taxNote: string; refundRule: string }
+type Data = { billing: BillingView; invoices: Inv[]; statements: Stmt[]; mayBuy: boolean; taxNote: string; refundRule: string | null }
 
 /** A statement's badge as a chip tone: paid is verified, owed is attention. */
 const BADGE_TONE: Record<StatementBadge, 'verified' | 'attention' | 'passive'> = {
@@ -120,9 +121,10 @@ export default function PlanAndBillingPage() {
                 })}
               </table>
             )}
-            <div className="border-t border-etyme-rule px-4 py-2 text-[12px] text-etyme-muted">{d.taxNote} · {d.refundRule}</div>
+            <div className="border-t border-etyme-rule px-4 py-2 text-[12px] text-etyme-muted">{d.taxNote}{d.refundRule ? ` · ${d.refundRule}` : ''}</div>
           </div>
           <BillingPanel b={d.billing} part="billing" onChange={() => setTick((t) => t + 1)} />
+          {d.mayBuy && <AbsorbPanel />}
         </>
       )}
     </div>

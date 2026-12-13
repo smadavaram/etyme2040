@@ -45,8 +45,8 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
     expect(metadata.title).toEqual({ absolute: HOME_TITLE })
   })
 
-  it('the hero badge reads "Enterprise contingent workforce management." above the headline', () => {
-    expect(HOME_BADGE).toBe('Enterprise contingent workforce management.')
+  it('the hero badge reads "Contingent workforce management." above the headline', () => {
+    expect(HOME_BADGE).toBe('Contingent workforce management.')
     expect(TEXT.indexOf(HOME_BADGE)).toBeGreaterThanOrEqual(0)
     expect(TEXT.indexOf(HOME_BADGE)).toBeLessThan(TEXT.indexOf('Every contractor. Every supplier.'))
     expect(HTML).toMatch(/<h1[^>]*>Every contractor\. Every supplier\. <em[^>]*>One record\.<\/em><\/h1>/)
@@ -72,7 +72,8 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
     // Every Start free is a button that opens the sign-up.
     const startLinks = [...HTML.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*Start free[^<]*)<\/a>/g)]
     expect(startLinks.length).toBeGreaterThanOrEqual(4)
-    for (const [, href] of startLinks) expect(href).toBe('/signup')
+    // 213 r4 item 3: the client's own Start free fills the kind; a tier card leaves it open.
+    for (const [, href] of startLinks) expect(['/signup', '/signup?type=client']).toContain(href)
   })
 
   it('the homepage has no dark color scheme', () => {
@@ -94,9 +95,10 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
     expect(namedCompanies(TEXT)).toEqual([])
   })
 
-  it('the homepage ends in the standard site footer: the thirteen links and the © line', () => {
+  it('the homepage ends in the standard site footer: the fourteen links of decision 213 and the © line', () => {
     expect(FOOTER_LINKS.map((l) => l.t)).toEqual([
-      'Clients', 'MSPs', 'Integrators', 'Suppliers', 'Workers', 'Demo', 'Documentation', 'About', 'Security', 'Privacy', 'Terms', 'DPA', 'Contact',
+      // Decision 213 (item 5): Clients opens its own door; refunds have their own page.
+      'Clients', 'MSPs', 'Integrators', 'Suppliers', 'Workers', 'Demo', 'Pricing', 'Partners', 'Documentation', 'About', 'Security', 'Privacy', 'Terms', 'Refunds and cancellation', 'DPA', 'Contact',
     ])
     const footer = HTML.slice(HTML.lastIndexOf('<footer'))
     for (const l of FOOTER_LINKS) expect(footer, l.t).toContain(`href="${l.href}"`)
@@ -109,7 +111,8 @@ describe('The homepage keeps the owner’s seven non-negotiables', () => {
   it('the Ask Etyme sample is Corvane, labeled "Demo — not a customer", no real firm’s count is on the page, and no customer or logo is claimed', () => {
     expect(TEXT).toContain(ASK.tag)
     expect(ASK.tag).toBe('Demo — not a customer')
-    expect(TEXT).toContain('Corvane Packaging, a demo company, not a customer')
+    // Decision 213 (item 4): demo is said once per section, on the badge; the panel line names the company.
+    expect(TEXT).toContain('Corvane Packaging')
     expect(TEXT).toContain(ASK.cfoNote)
     expect(TEXT).not.toMatch(/Tapin|our own staffing firm/)
     expect(TEXT).toContain(SAMPLE_NOTE)
@@ -146,12 +149,13 @@ describe('The homepage says what the approved design says', () => {
   it('every sign-up button opens the sign-up that exists, and the only form on the page is the compliance check', () => {
     // Decision 156 (2026-12-04): one email capture for the free compliance check, and nothing else sends.
     expect(HTML.split('<form').length - 1).toBe(1)
-    expect(HTML).toContain('<form class="mt-6 grid max-w-[560px] gap-3" data-compliance-check=""')
+    expect(HTML).toContain('<form novalidate="" class="mt-6 grid max-w-[560px] gap-3" data-compliance-check=""')
     expect(read('src/app/(auth)/signup/page.tsx')).toContain('export default')
     const signUpLinks = [...HTML.matchAll(/href="(\/signup[^"]*)"/g)].map((m) => m[1])
     // Seven since 2026-12-02: the doors' own call went when they joined the Ask section.
-    expect(signUpLinks.length).toBe(7)
-    expect(new Set(signUpLinks)).toEqual(new Set(['/signup']))
+    // Thirteen since decision 213 (item 6): each of the six tier cards in the two paying tabs carries Start free.
+    expect(signUpLinks.length).toBe(13)
+    expect([...new Set(signUpLinks)].every((h) => h === '/signup' || h === '/signup?type=client')).toBe(true)
   })
 
   it('a role card that leads to the Ask panel opens it on one of its four questions', () => {
@@ -169,13 +173,13 @@ describe('The homepage says what the approved design says', () => {
     expect(TEXT).not.toMatch(/\b(?:we(?:'ll| will)|will be) (?:email|send|reply)|\bemailed\b|\bnotified by email\b/i)
   })
 
-  it('Ask Etyme is one section: the question, the answer, then one line on sign-in, with one call at its foot', () => {
+  it('Ask Etyme is one section: status badges (sign-in among them, decision 213), the question and the answer, with one call at its foot', () => {
     const sections = HTML.match(/<section\b[\s\S]*?<\/section>/g) ?? []
     const ask = sections.find((x) => x.includes('id="ask"')) ?? ''
     expect(ask).not.toBe('')
     expect(HTML).not.toContain('id="doors"')
     const t = text(ask)
-    const order = [ASK.heading, ASK.title, ASK.doorsNote, ASK.cta]
+    const order = [ASK.heading, ASK.doorsNote, ASK.title, ASK.cta]
     const at = order.map((w) => t.indexOf(w))
     expect(at.every((i) => i >= 0), order.join(' | ')).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)

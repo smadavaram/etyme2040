@@ -365,11 +365,11 @@ export function PanelField({ names, onChange }: {
     setTyped('')
   }
 
-  const field = 'w-full h-9 rounded border border-etyme-rule bg-etyme-raised px-3 text-[13px] text-etyme-ink placeholder:text-etyme-faint focus:outline-none focus:border-etyme-action'
+  const field = 'w-full h-9 rounded border border-etyme-rule bg-etyme-raised px-3 text-[13px] text-etyme-ink placeholder:text-etyme-muted focus:outline-none focus:border-etyme-action'
 
   return (
     <div>
-      <label htmlFor="panel-name" className="block text-[10px] uppercase tracking-wider text-etyme-muted mb-1">
+      <label htmlFor="panel-name" className="block text-[11px] uppercase tracking-wider text-etyme-muted mb-1">
         Who is interviewing
       </label>
       <div className="flex gap-2">
@@ -770,7 +770,7 @@ export function EditRequisition({
   }
 
   const field = 'w-full border border-etyme-rule rounded px-3 py-2 text-sm bg-white'
-  const label = 'block text-[10px] uppercase tracking-wider text-etyme-muted mb-1'
+  const label = 'block text-[11px] uppercase tracking-wider text-etyme-muted mb-1'
 
   return (
     <div

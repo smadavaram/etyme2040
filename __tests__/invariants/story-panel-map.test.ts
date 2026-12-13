@@ -138,8 +138,9 @@ describe('Every figure on the map is the Corvane seed’s', () => {
     expect(stat(view('cfo'), 'Spend this month').value).toBe(usd(byHand))
     expect(stat(view('cfo'), 'Spend this month').sub).toContain('at sample rates')
     expect(stat(view('operations'), 'Spend this month').value).toBe(usd(byHand))
-    expect(MAP.under).toContain('sample exchange rates')
-    expect(MAP.under).toContain(`${HOURS_PER_MONTH} hours a month`)
+    // Decision 213: the arithmetic moved behind the "?" beside the line (map.why).
+    expect(MAP.why).toContain('sample exchange rates')
+    expect(MAP.why).toContain(`${HOURS_PER_MONTH} hours a month`)
     // Each region's dollars are its own people's, and they add to the whole.
     for (const r of CORVANE_REGIONS) {
       const row = view('cfo').rows.find((x) => x[0].t === r.label)!
@@ -434,8 +435,9 @@ describe('The home page’s CFO view is the Corvane seed’s, in short lines', (
     expect(homeCfoCopy().some((l) => / over on one supplier invoice\.$/.test(l))).toBe(true)
   })
 
-  it('says the CFO view’s figures are the demo’s, not a customer’s, under the lines', () => {
-    expect(CFO_LABEL).toContain('Demo figures — not a customer.')
+  it('the CFO view sits under the panel’s one demo badge and does not repeat it', () => {
+    // Decision 213 (item 4): demo is said once per section, on the panel's badge; the CFO view and the panel line do not repeat it.
+    expect(CFO_LABEL).not.toContain('not a customer')
   })
 
   it('names no real company, does not lead with AI, and says neither desk nor program office', () => {
@@ -453,7 +455,7 @@ describe('The map says what a public page may say', () => {
   it('reads as the category, names no real company, does not lead with AI and claims nobody is placed', () => {
     const words = copyOfCorvaneMap(MAP)
     // Read below the home page's own hero, where it sat until 2026-11-13.
-    const hero = ['Enterprise contingent workforce management', 'Know what every contractor costs, across every supplier.']
+    const hero = ['Contingent workforce management', 'Know what every contractor costs, across every supplier.']
     const v = verdict({ hero, body: words })
     expect(v.findings.filter((f) => f.severity === 'WRONG'), JSON.stringify(v.findings)).toEqual([])
     const rules = check({ hero, body: words }).map((f) => f.rule)
@@ -487,7 +489,9 @@ describe('The map says what a public page may say', () => {
     expect(drawn).not.toContain('data-map-stacked')
     expect(drawn).not.toMatch(/\bmd:hidden\b|\bhidden md:block\b/)
     // The page itself never scrolls sideways.
-    expect(read('src/app/page.tsx')).toContain('min-h-screen overflow-x-hidden')
+    // 213: clip, not hidden — hidden makes the wrapper the sticky container and the header scrolls away.
+    expect(read('src/app/page.tsx')).toContain('min-h-screen [overflow-x:clip]')
+    expect(read('src/app/page.tsx')).not.toContain('overflow-x-hidden')
     // The row's name stays pinned on the left while the table scrolls.
     expect(drawn).toContain("const STICKY = 'sticky left-0 z-10 bg-etyme-surface'")
   })

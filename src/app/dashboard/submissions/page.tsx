@@ -1250,7 +1250,7 @@ export default function SubmissionsPage() {
     },
     {
       key: 'counterparty',
-      label: direction === 'sent' ? 'Client' : 'From vendor',
+      label: direction === 'sent' ? 'Client' : 'From supplier',
       render: (row) => (
         <span className="text-etyme-ink">
           {direction === 'sent' ? row.toCompany.name : row.fromCompany.name}
@@ -1294,7 +1294,7 @@ export default function SubmissionsPage() {
                 setOfferSubmission(row)
               }}
               title="Make an offer, or record the answer"
-              className="text-[10px] font-medium text-etyme-action border border-etyme-action/40 rounded px-2 py-0.5 whitespace-nowrap"
+              className="text-[11px] font-medium text-etyme-action border border-etyme-action/40 rounded px-2 py-0.5 whitespace-nowrap"
             >
               Offer
             </button>
@@ -1309,7 +1309,7 @@ export default function SubmissionsPage() {
                 setOfferSubmission(row)
               }}
               title="Record what she answered to the offer"
-              className="text-[10px] font-medium text-etyme-action border border-etyme-action/40 rounded px-2 py-0.5 whitespace-nowrap"
+              className="text-[11px] font-medium text-etyme-action border border-etyme-action/40 rounded px-2 py-0.5 whitespace-nowrap"
             >
               Record her answer
             </button>
@@ -1321,7 +1321,7 @@ export default function SubmissionsPage() {
                 setConfirmSubmission(row)
               }}
               title="Record that the other side confirmed this submission"
-              className="text-[10px] font-medium text-etyme-action border border-etyme-action/40 rounded px-2 py-0.5 whitespace-nowrap"
+              className="text-[11px] font-medium text-etyme-action border border-etyme-action/40 rounded px-2 py-0.5 whitespace-nowrap"
             >
               Record confirmation
             </button>
@@ -1333,7 +1333,7 @@ export default function SubmissionsPage() {
                 setPlaceSubmission(row)
               }}
               title={row.award.says}
-              className="text-[10px] font-medium text-white bg-etyme-action hover:bg-etyme-action/90
+              className="text-[11px] font-medium text-etyme-action-press border border-etyme-action bg-etyme-raised hover:bg-etyme-canvas
                          rounded px-2 py-0.5 transition-colors whitespace-nowrap"
             >
               Place
@@ -1360,7 +1360,7 @@ export default function SubmissionsPage() {
                   e.stopPropagation()
                   setSendOn(row)
                 }}
-                className="text-[10px] font-medium text-etyme-action hover:text-etyme-action/80
+                className="text-[11px] font-medium text-etyme-action hover:text-etyme-action/80
                            border border-etyme-action/30 rounded px-2 py-0.5 hover:bg-etyme-action/5
                            transition-colors whitespace-nowrap"
               >
@@ -1378,7 +1378,7 @@ export default function SubmissionsPage() {
                 e.stopPropagation()
                 setTalk(row)
               }}
-              className="text-[10px] font-medium text-etyme-muted hover:text-etyme-ink
+              className="text-[11px] font-medium text-etyme-muted hover:text-etyme-ink
                          border border-etyme-rule rounded px-2 py-0.5 hover:bg-etyme-canvas
                          transition-colors whitespace-nowrap"
             >
@@ -1400,7 +1400,7 @@ export default function SubmissionsPage() {
                     e.stopPropagation()
                     setPropose({ row, round: move.round })
                   }}
-                  className="text-[10px] font-medium text-etyme-action hover:text-etyme-action/80
+                  className="text-[11px] font-medium text-etyme-action hover:text-etyme-action/80
                              border border-etyme-action/30 rounded px-2 py-0.5 hover:bg-etyme-action/5
                              transition-colors whitespace-nowrap"
                 >
@@ -1585,7 +1585,7 @@ export default function SubmissionsPage() {
       {/* Stats row — prototype Stat component pattern. Drawn once the
           first read is back, never as zeros before it. */}
       {readOnce && !error && (
-      <div className="grid grid-cols-1 gap-3 mb-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 mb-6 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Total" value={stats.total} sub="submissions" />
         <Stat label="Pending" value={stats.submitted} sub="awaiting review" tone={stats.submitted > 0 ? 'attention' : 'default'} />
         <Stat label="In process" value={stats.shortlisted + stats.interview} sub="shortlisted + interview" />

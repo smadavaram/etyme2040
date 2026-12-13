@@ -1,5 +1,6 @@
 'use client'
 
+import { HelpTip } from '@/components/help-tip'
 import { readJson } from '@/lib/read-response'
 import { ratesSay } from '@/lib/money/pay-words'
 
@@ -911,8 +912,8 @@ export default function PayrollPage() {
         </div>
       )}
       {periodSays && (
-        <p className="mb-2 text-[12.5px] text-etyme-muted">
-          {periodSays}
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-[12.5px] text-etyme-muted">
+          Pay periods <HelpTip label="About pay periods">{periodSays}</HelpTip>
           {/* The act that ends the calendar month, for a seat that may do it
               (Area E, 2026-11-14); any other seat's sentence names who to ask. */}
           {firstDayLink && (
@@ -927,8 +928,8 @@ export default function PayrollPage() {
           holiday calendar moves no pay day off a public holiday. */}
       {payPeriods && noHolidays && <p className="mb-2 text-[12.5px] text-etyme-attention">{noHolidays}</p>}
       {payPeriods && firstPeriodSays && (
-        <p className="mb-2 text-[12.5px] text-etyme-muted">
-          {firstPeriodSays}
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-[12.5px] text-etyme-muted">
+          First period <HelpTip label="About the first period">{firstPeriodSays}</HelpTip>
           {firstPeriodStart && selectedPeriod !== firstPeriodStart && (
             <> <button type="button" onClick={() => setSelectedPeriod(firstPeriodStart)} className="text-etyme-action hover:underline">Open the first period</button></>
           )}
@@ -936,7 +937,9 @@ export default function PayrollPage() {
       )}
       {/* Etyme moves no money and holds no W-4, bank account or tax number:
           the payroll provider does. Said once, beside the pay file. */}
-      {payFileNote && !nothingToPay && <p className="mb-2 text-[12.5px] text-etyme-muted">{payFileNote}</p>}
+      {payFileNote && !nothingToPay && (
+        <p className="mb-2 flex items-center gap-2 text-[12.5px] text-etyme-muted">Pay file <HelpTip label="About the pay file">{payFileNote}</HelpTip></p>
+      )}
       {nothingToPay && <p className="mb-2 text-[12.5px] text-etyme-ink">{nothingToPay}</p>}
       {/* A held week is found before the run, not after it: who has one,
           and that the answer is recorded on the row. */}
@@ -953,7 +956,7 @@ export default function PayrollPage() {
       <PayStubs />
 
       {/* Stats row — prototype Stat component pattern */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Gross payroll" value={stats.grossSays} sub={`${stats.totalHours.toFixed(0)} hours`} />
         <Stat
           label="W-2 employees"
@@ -1160,9 +1163,7 @@ function BenchReserves() {
 
       {pots.length === 0 && (
         <div className="panel mt-4">
-          <p className="text-[13px] text-etyme-muted">
-            Nothing is held back for anybody. A reserve fills only under the policy that funds the bench from each share.
-          </p>
+          <p className="flex items-center gap-2 text-[13px] text-etyme-muted">Nothing held back. <HelpTip label="About reserves">A reserve fills only under the policy that funds the bench from each share.</HelpTip></p>
         </div>
       )}
 

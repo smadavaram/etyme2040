@@ -1,5 +1,6 @@
 'use client'
 
+import { formatDay } from '@/lib/format-date'
 import { useCallback, useEffect, useState } from 'react'
 import { Field, FormMessage, Input, Select, SubmitButton, Textarea } from '@/components/ui/form'
 import { IconAction } from '@/components/ui/icon-action'
@@ -21,6 +22,8 @@ interface Read {
   says?: string
   charges?: { id: string; description: string; amountMinor: number; currency: string; chargeOn: string; state: string }[]
   mayCharge?: boolean
+  /** Every order this contract has run on, the current one first (decision 213). */
+  lineage?: { id: string; number: string; short: string; startDate: string; state: 'Current' | 'Closed'; replacedBy: string | null }[]
 }
 
 
@@ -75,7 +78,7 @@ export function OrderPanel({ contractId, side }: { contractId: string; side: 'se
       <div className="flex items-center gap-2 flex-wrap">
         {read.on ? (
           <>
-            <span className="chip chip--verified font-mono">{read.on.short} {read.on.number}</span>
+            <a href={`/dashboard/purchase-orders#order-${read.on.id}`} className="chip chip--verified font-mono underline">{read.on.short} {read.on.number}</a>
             {read.plan.map((p) => <span key={p} className="chip">{p}</span>)}
             {read.mayCharge && <IconAction icon="plus" label="Add a one-time charge" onClick={() => setCharging((o) => !o)} />}
           </>
@@ -98,6 +101,22 @@ export function OrderPanel({ contractId, side }: { contractId: string; side: 'se
             </li>
           ))}
         </ul>
+      )}
+      {read.lineage && read.lineage.length > 0 && (
+        <div data-testid="order-lineage">
+          <p className="stat-label">{side === 'sell' ? 'Sales orders' : 'Purchase orders'} on this contract · {read.lineage.length}</p>
+          <ul className="mt-1 space-y-1">
+            {read.lineage.map((o) => (
+              <li key={o.id} className="flex items-center gap-2 flex-wrap text-[12px]">
+                {/* Each order opens on its own page (decision 213), its date in words. */}
+                <a href={`/dashboard/purchase-orders#order-${o.id}`} className="font-mono text-etyme-action underline"><span className="chip mr-1">{o.short}</span> {o.number}</a>
+                <span className="text-etyme-muted tabular-nums">from {o.startDate ? formatDay(o.startDate) : '—'}</span>
+                <span className={o.state === 'Current' ? 'chip chip--verified' : 'chip'}>{o.state}</span>
+                {o.replacedBy && <span className="text-etyme-muted">replaced by {o.short} {o.replacedBy}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {!read.on && !read.add && read.says && <p className="text-[12px] text-etyme-faint">{read.says}</p>}
       {charging && read.on && (

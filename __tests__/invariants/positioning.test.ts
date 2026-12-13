@@ -658,8 +658,8 @@ describe('Below the hero, the page says what the business is', () => {
     // Since 2026-11-13 the client's Start free comes first and last, and
     // the doors are the footer's, Clients leading.
     expect(at('start')).toBeGreaterThan(at('demo'))
-    expect(SKELETON.indexOf("{ t: 'Clients', href: '/' }")).toBeGreaterThan(0)
-    expect(SKELETON.indexOf("{ t: 'Clients', href: '/' }")).toBeLessThan(SKELETON.indexOf("{ t: 'Suppliers', href: '/for/suppliers' }"))
+    expect(SKELETON.indexOf("{ t: 'Clients', href: '/for/clients' }")).toBeGreaterThan(0)
+    expect(SKELETON.indexOf("{ t: 'Clients', href: '/for/clients' }")).toBeLessThan(SKELETON.indexOf("{ t: 'Suppliers', href: '/for/suppliers' }"))
     expect(ABOUT_PAGE.indexOf('What we build.')).toBeLessThan(ABOUT_PAGE.indexOf('The same for every supplier.'))
   })
 
@@ -795,7 +795,7 @@ describe('Below the hero, the page says what the business is', () => {
   it('says the category straight above the founder’s headline, as its eyebrow in sentence case with no period, never as the headline', () => {
     // The founder's brief, 2026-10-09: the hero is "Know what every
     // contractor costs, across every supplier.", and the category
-    // ("Enterprise contingent workforce management", no size after it —
+    // ("Contingent workforce management", no size after it —
     // "keep the business open for all") moves into the supporting
     // message. From 2026-10-14 it was the line straight under the
     // question; since 2026-10-19 it sits on top, as the hero's eyebrow
@@ -818,8 +818,8 @@ describe('Below the hero, the page says what the business is', () => {
     expect(drawn).toContain("className = 'mb-2'")
     expect(drawn).toContain('text-[13px] font-medium text-etyme-muted')
     expect(drawn).not.toMatch(/uppercase|tracking-/)
-    expect(CATEGORY).toBe('Enterprise contingent workforce management')
-    expect(check({ hero: ['Enterprise contingent workforce management'], body: [] }).map((f) => f.rule)).not.toContain('category-first')
+    expect(CATEGORY).toBe('Contingent workforce management')
+    expect(check({ hero: ['Contingent workforce management'], body: [] }).map((f) => f.rule)).not.toContain('category-first')
   })
   it('carries no support line between the category and the question, because nothing in it could be checked by clicking', () => {
     // The founder's support line of 2026-10-10 ("Bring contractor records,
@@ -836,7 +836,7 @@ describe('Below the hero, the page says what the business is', () => {
   it('keeps the hero to the approved design of 2026-11-18: the category badge, the headline, the sub line, the offer, Start free and See your role, the line under them, and the three things Etyme replaces', () => {
     expect(live.hero).toEqual([HOME_BADGE, HOME_HEADLINE, HERO.sub])
     expect(copyOfHome().hero).toEqual(homeHeroLines())
-    expect(copyOfHome().hero.slice(0, 3)).toEqual(['Enterprise contingent workforce management.', 'Every contractor. Every supplier. One record.', HERO.sub])
+    expect(copyOfHome().hero.slice(0, 3)).toEqual(['Contingent workforce management.', 'Every contractor. Every supplier. One record.', HERO.sub])
     const top = PAGE.slice(PAGE.indexOf('id="top"'), PAGE.indexOf('id="desks"'))
     expect(top).toContain('{START_FREE.t}')
     expect(top).toContain('{HERO.seeRole}')
@@ -1330,7 +1330,7 @@ describe('The page shows the product before it describes it', () => {
     // limit to 50–500 consultants — keep the business open for all." So
     // the reader is told what kind of thing it is, and nothing about who
     // may buy it.
-    const category = 'Enterprise contingent workforce management'
+    const category = 'Contingent workforce management'
     expect(words[0]).toBe(HOME_BADGE)
     expect(HOME_BADGE.replace(/\.$/, '')).toBe(category)
     expect(sizesTheBuyer(all), sizesTheBuyer(all).join('; ')).toEqual([])
@@ -1423,7 +1423,8 @@ describe('The door is a client desk, in a company nobody can sue us over', () =>
     expect(SKELETON).toContain("{ t: 'Workers', href: '/for/contractors' }")
     const band = SKELETON.slice(SKELETON.indexOf('export function SignUpBand'))
     const doors = band.slice(band.indexOf('DOORS.map'), band.indexOf('</p>', band.indexOf('DOORS.map')))
-    expect(doors).toContain('className={TEXT_LINK}')
+    // Decision 213 (audit item 16): still a text link, now with a 24px tap target.
+    expect(doors).toContain('className={`${TEXT_LINK} inline-flex min-h-[24px] items-center`}')
     expect(doors).not.toContain('bg-etyme-action')
   })
 
@@ -1442,7 +1443,7 @@ describe('The door is a client desk, in a company nobody can sue us over', () =>
 
   it('keeps the supplier door after the client’s, and quieter than the sign-up button', () => {
     // A supplier is welcome and is not who this page is written to.
-    expect(SKELETON.indexOf("{ t: 'Suppliers', href: '/for/suppliers' }")).toBeGreaterThan(SKELETON.indexOf("{ t: 'Clients', href: '/' }"))
+    expect(SKELETON.indexOf("{ t: 'Suppliers', href: '/for/suppliers' }")).toBeGreaterThan(SKELETON.indexOf("{ t: 'Clients', href: '/for/clients' }"))
     expect(PAGE).not.toContain('/for/suppliers')
     expect(SKELETON).not.toMatch(/\/for\/suppliers[\s\S]{0,120}bg-etyme-action/)
   })
@@ -1561,10 +1562,14 @@ describe('The header reads as an enterprise product, not a job board', () => {
     // to a section of the page itself, drawn from 760 wide: a table of
     // contents, not a menu of feature names or roles.
     expect(PAGE).toContain('<SiteHeader button={START_FREE} links={HOME_NAV} />')
-    for (const l of HOME_NAV) expect(l.href, l.t).toMatch(/^#/)
+    // Decision 213 (second header refinement): the home sections open from any page, as /#….
+    for (const l of HOME_NAV) expect(l.href, l.t).toMatch(/^\/#/)
     // Sign in, and the Learn AI tab since Sharath's ruling of 2026-12-02 (record 152).
-    expect(Object.keys(HEADER)).toEqual(['signIn', 'learnAi'])
-    expect(FRAME_SRC).not.toContain('<details')
+    // Pricing and About since decision 213 (item 5).
+    expect(Object.keys(HEADER)).toEqual(['signIn', 'learnAi', 'pricing', 'about'])
+    // Decision 213 (header additions): the one details element is the phone Menu, hidden from 760 wide.
+    expect(FRAME_SRC.match(/<details/g)).toHaveLength(1)
+    expect(FRAME_SRC).toContain('<details className="group relative ml-auto min-[760px]:hidden" data-header-menu="">')
     expect(STEPS.map((s) => s.name)).toEqual(['Job', 'Submissions', 'Timesheets', 'Invoices'])
     expect(frameCopy().join(' ')).not.toMatch(/\b(?:Platform|Solutions|How It Works)\b/)
   })
@@ -1727,9 +1732,12 @@ describe('The footer is where a company keeps its papers', () => {
     // The demo and About joined the row on 2026-10-19, when the header's
     // menu left and the footer took what it carried.
     expect(HOME_FOOTER_LINKS.map((l) => l.t)).toEqual([
-      'Clients', 'MSPs', 'Integrators', 'Suppliers', 'Workers', 'Demo', 'Documentation', 'About', 'Security', 'Privacy', 'Terms', 'DPA', 'Contact',
+      // Decision 213 (item 5): Clients opens its own door; refunds have their own page.
+      'Clients', 'MSPs', 'Integrators', 'Suppliers', 'Workers', 'Demo', 'Pricing', 'Partners', 'Documentation', 'About', 'Security', 'Privacy', 'Terms', 'Refunds and cancellation', 'DPA', 'Contact',
     ])
-    expect(HOME_FOOTER_LINKS.find((l) => l.t === 'Clients')?.href).toBe('/')
+    // Decision 213 (item 5): Clients gets a page or leaves; it opens its own door, and no footer link opens the home page.
+    expect(HOME_FOOTER_LINKS.find((l) => l.t === 'Clients')?.href).toBe('/for/clients')
+    expect(HOME_FOOTER_LINKS.map((l) => l.href)).not.toContain('/')
     expect(HOME_FOOTER_LINKS.map((l) => l.href)).toEqual(expect.arrayContaining(['/terms', '/privacy', '/dpa', '/contact', '/docs', '/security']))
     // And each page draws its footer, and the footer draws the list,
     // rather than it sitting in a file as data nothing renders.
@@ -1741,7 +1749,7 @@ describe('The footer is where a company keeps its papers', () => {
     // page's row, never a footer of their own.
     expect(FOOTER_JSX).toContain('<HomeFooter links={FOOTER_LINKS} />')
     for (const { href } of HOME_FOOTER_LINKS) {
-      const candidates = ['', '(auth)', '(site)'].map((group) => join(process.cwd(), 'src/app', group, href.slice(1), 'page.tsx'))
+      const candidates = ['', '(auth)', '(site)'].map((group) => join(process.cwd(), 'src/app', group, href.split('#')[0].slice(1), 'page.tsx'))
       expect(candidates.some(existsSync), `no page for ${href}`).toBe(true)
     }
   })
@@ -2345,7 +2353,7 @@ describe('The site says what it does and shows it, and claims nothing a reader c
       expect(sizesTheBuyer(sized), sized).not.toEqual([])
     }
     for (const open of [
-      'Enterprise contingent workforce management.',
+      'Contingent workforce management.',
       'A company with a dozen suppliers and nobody to watch them.',
       'One person worked fourteen months through one supplier.',
     ]) {
@@ -2682,16 +2690,20 @@ describe('The header stays, and one scroll lands on one band', () => {
     expect(header).not.toContain('PRIMARY')
     const nav = header.match(/<nav\s+aria-label="Main"\s+className="([^"]+)"/)![1]
     expect(nav).not.toMatch(/flex-wrap/)
-    expect(header).not.toMatch(/<details|<summary|SheetCloser|HEADER\.menu/)
+    // Decision 213 (header additions): the one details element is the phone Menu, hidden from 760 wide.
+    expect(header).not.toMatch(/SheetCloser|HEADER\.menu/)
+    expect(header.match(/<details/g)).toHaveLength(1)
     // Three links on every page: the logo, the tab row (Learn AI on every
     // page since Sharath's ruling of 2026-12-02, record 152; the home
     // page's four in-page links, from 760 wide, drawn from the same row)
     // and Sign in; the home page's Start free is drawn only from the
     // button it passes (2026-11-13).
     const own = header.replace(/\{button && \([\s\S]*?\n {10}\)\}/, '')
-    expect((own.match(/<a\s/g) ?? []).length, 'the logo, the tab row and Sign in').toBe(3)
-    expect(header).toContain("[...(links ?? []), HEADER.learnAi]")
-    expect(header).toContain("'max-[759px]:hidden'")
+    // Decision 213: plus the phone Menu's row, which holds the same links.
+    expect((own.match(/<a\s/g) ?? []).length, 'the logo, the tab row, the Menu row and Sign in').toBe(4)
+    // Decision 213: the same full row on every page, the home sections, Pricing, About, Learn AI.
+    expect(header).toContain("[...links, HEADER.pricing, HEADER.about, HEADER.learnAi]")
+    expect(header).toContain('max-[759px]:hidden')
   })
   it('a reader who stops within a third of a screen of the next band glides to it, and anywhere else nothing moves', () => {
     // The home page at 390 by 844, as measured: the hero, the steps, the

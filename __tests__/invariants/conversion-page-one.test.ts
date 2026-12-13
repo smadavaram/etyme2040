@@ -13,7 +13,7 @@ import { homeSample } from '@/lib/public-site/home-sample'
 import { corvaneContractors } from '@/lib/seed-corvane'
 import { namedCompanies } from '@/lib/positioning'
 import { PAIN, GUARANTEE, HONESTY, CAPTURE, PRICE, PLANS, START, START_FREE, HERO, homeBodyLines } from '@/lib/public-site/home-page-words'
-import { ABOUT, PRICING, SECURITY, COMPANY_PAGES, copyOfCompanyPage } from '@/lib/public-site/company'
+import { ABOUT, PRICING, PARTNERS, SECURITY, COMPANY_PAGES, copyOfCompanyPage } from '@/lib/public-site/company'
 import { checkComplianceCheckAsk, COMPLIANCE_CHECK_THANKS, COMPLIANCE_CHECK_ENDPOINT } from '@/lib/public-site/compliance-check'
 import { CTA_PRIMARY } from '@/lib/public-site/grid'
 
@@ -59,8 +59,8 @@ describe('The home page below the hero converts a firm owner, one job per sectio
     expect(HTML).not.toContain('aria-label="What Etyme replaces"')
   })
 
-  it('the hero is untouched: the locked line, offer and first-five-firms promise are as before', () => {
-    expect(HERO.offer).toBe('Free for the first five firms. No card, no contract — we set it up with you.')
+  it('the hero offer is the one free story of decision 213, word for word', () => {
+    expect(HERO.offer).toBe('Free for 60 days. No card, no contract.')
     expect(TEXT).toContain(HERO.offer)
   })
 
@@ -199,8 +199,10 @@ describe('Price, on the home page and /pricing (decision 210, §1, superseding 1
     expect(TEXT).toContain(PRICE.note)
   })
 
-  it('/pricing says what you pay, how you pay, and the partner terms, in that order', () => {
-    expect(PRICING.blocks.map((b) => b.id)).toEqual(['tiers', 'paying', 'affiliates'])
+  // Decision 213 (item 2): /pricing is one offer; the partner terms moved to /partners.
+  it('/pricing says what you pay and how you pay, in that order, and the partner terms are on /partners', () => {
+    expect(PRICING.blocks.map((b) => b.id)).toEqual(['tiers', 'paying'])
+    expect(PARTNERS.blocks.map((b) => b.id)).toEqual(['affiliates'])
     expect(PRICING.blocks.find((b) => b.id === 'tiers')!.items!.map((i) => i.t)).toEqual([
       'Tier 1: $49 a month', 'Tier 2: $99 a month', 'Tier 3: $199 a month', 'Free for 60 days',
       'Workers, clients and viewers: free', 'AI: prepaid bundles', 'Implementation: priced separately',
@@ -211,8 +213,9 @@ describe('Price, on the home page and /pricing (decision 210, §1, superseding 1
     expect(PRICING_TEXT).not.toMatch(/per seat|a month each|Tier 4|\$499|Buyer: |Seller: |white.?label|resell/i)
   })
 
-  it('/pricing’s dollar figures are the three tiers and the payout minimum, and nothing else', () => {
-    expect([...new Set(PRICING_TEXT.match(/\$[\d,.]+/g))].sort()).toEqual(['$199', '$49', '$50', '$99'])
+  // Decision 213 (item 2): the payout minimum moved to /partners with the partner terms.
+  it('/pricing’s dollar figures are the three tiers, and nothing else', () => {
+    expect([...new Set(PRICING_TEXT.match(/\$[\d,.]+/g))].sort()).toEqual(['$199', '$49', '$99'])
   })
 
   it('the About page’s price line names no edition: free for 60 days, and the tiers are on the price page (decision 210)', () => {
@@ -221,10 +224,10 @@ describe('Price, on the home page and /pricing (decision 210, §1, superseding 1
     expect(about).not.toMatch(/\bedition|Enterprise is free/i)
   })
 
-  it('"first five firms" appears only in the locked hero', () => {
+  it('"first five firms" appears nowhere: decision 213 replaced the hero pill with the 60 free days', () => {
     const below = homeBodyLines().join(' ') + ' ' + PRICING_TEXT
     expect(below).not.toMatch(/first five|founding/i)
-    expect(TEXT.match(/first five firms/gi) ?? []).toHaveLength(1)
+    expect(TEXT.match(/first five firms/gi) ?? []).toHaveLength(0)
   })
 })
 

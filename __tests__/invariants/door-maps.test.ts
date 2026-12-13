@@ -812,7 +812,7 @@ describe('The maps say what a door may say', () => {
   it('no map leads with AI, names a real company, claims anybody is placed by Etyme, states a price or says desk or program office', () => {
     for (const [href, m] of EVERY_MAP) {
       const words = copyOfDoorMap(m)
-      const hero = ['Enterprise contingent workforce management']
+      const hero = ['Contingent workforce management']
       const v = verdict({ hero, body: words })
       expect(v.findings.filter((f) => f.severity === 'WRONG'), `${href}: ${JSON.stringify(v.findings)}`).toEqual([])
       const rules = check({ hero, body: words }).map((f) => f.rule)
@@ -824,6 +824,12 @@ describe('The maps say what a door may say', () => {
         expect(w, w).not.toMatch(/\b(program(?:me)?\s+offices?|desks?)\b/i)
         expect(w, w).not.toMatch(/\bAI\b/)
       }
+    }
+  })
+
+  it('the line under each door map is under 25 words, with the arithmetic behind the "?" (decision 213, audit item 20)', () => {
+    for (const [href, m] of EVERY_MAP) {
+      expect(m.under.split(/\s+/).filter(Boolean).length, href).toBeLessThan(25)
     }
   })
 
@@ -866,7 +872,8 @@ describe('The maps say what a door may say', () => {
     expect(drawn).toContain('min-[340px]:grid-cols-2 lg:grid-cols-5')
     expect(drawn).toMatch(/data-map-scroll="" className="overflow-x-auto/)
     expect(drawn).toContain("const STICKY = 'sticky left-0 z-10 bg-etyme-surface'")
-    expect(read('src/lib/public-site/sub-page.tsx')).toContain('min-h-screen overflow-x-hidden')
+    // Decision 213: clip, not hidden, so the sticky header keeps sticking.
+    expect(read('src/lib/public-site/sub-page.tsx')).toContain('min-h-screen [overflow-x:clip]')
     // The door draws the home page's own view, never a second one.
     expect(read('src/lib/public-site/party-page.tsx')).toContain('<CorvaneMapView map={drawn.map}')
     for (const s of Object.values(DOOR_SEATS)) expect(s.length).toBeGreaterThan(0)

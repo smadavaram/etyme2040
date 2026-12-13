@@ -1,5 +1,6 @@
 'use client'
 
+import { HelpTip } from '@/components/help-tip'
 import { formatDay, formatMonth } from '@/lib/format-date'
 import { readBench } from '@/lib/bench-filter'
 import type { Proof } from '@/lib/training/proof'
@@ -1190,7 +1191,7 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="chip chip--verified text-[10px]">
+                      <span className="chip chip--verified text-[11px]">
                         {contractStateLabel(c.state)}
                       </span>
                       <span className="text-[11px] tabular-nums text-etyme-faint">
@@ -1249,18 +1250,18 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                   {rateProgression.summary.firstRate != null && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-etyme-faint">First</p>
+                      <p className="text-[11px] uppercase tracking-wider text-etyme-faint">First</p>
                       <p className="text-sm font-serif tabular-nums">{compact(rateProgression.summary.firstRate)}/hr</p>
                     </div>
                   )}
                   {rateProgression.summary.currentRate != null && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-etyme-faint">Current</p>
+                      <p className="text-[11px] uppercase tracking-wider text-etyme-faint">Current</p>
                       <p className="text-sm font-serif tabular-nums font-medium">{compact(rateProgression.summary.currentRate)}/hr</p>
                     </div>
                   )}
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-etyme-faint">Placements</p>
+                    <p className="text-[11px] uppercase tracking-wider text-etyme-faint">Placements</p>
                     <p className="text-sm font-serif tabular-nums">{rateProgression.summary.totalPlacements}</p>
                   </div>
                 </div>
@@ -1275,7 +1276,7 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
                         p.state === 'IN_PROGRESS' ? 'chip--verified' :
                         p.state === 'ENDED' ? 'chip--passive' :
                         'chip--attention'
-                      } text-[10px]`}>
+                      } text-[11px]`}>
                         {p.state === 'IN_PROGRESS' ? 'Active' : p.state === 'ENDED' ? 'Ended' : p.state}
                       </span>
                       {p.payRate != null && (
@@ -1315,7 +1316,7 @@ function ConsultantDrawer({ consultant, onClose, mayEdit, mayRate, onSaved }: {
                           <span className="text-sm font-medium text-etyme-ink truncate mr-2">
                             {s.requirementTitle}
                           </span>
-                          <span className={`chip ${chip.cls} text-[10px] shrink-0`}>
+                          <span className={`chip ${chip.cls} text-[11px] shrink-0`}>
                             {chip.label}
                           </span>
                         </div>
@@ -1796,10 +1797,13 @@ export default function ConsultantsPage() {
           {readerKind != null && (
             <p className="eyebrow">{framing?.eyebrow || section || ''}</p>
           )}
-          <h1>{framing?.title ?? ''}</h1>
-          {readerKind != null && (
-            <p>The people on your bench, kept to you or shown to your partners: skills, availability and work authorization.</p>
-          )}
+          <div className="flex items-center gap-2">
+            <h1>{framing?.title ?? ''}</h1>
+            {/* Decision 213: the explainer is behind the "?". */}
+            {readerKind != null && (
+              <HelpTip label="About Candidates">The people on your bench, kept to you or shown to your partners: skills, availability and work authorization.</HelpTip>
+            )}
+          </div>
         </div>
         {mayAdd && (
           <div className="flex gap-2 self-start md:mt-3 md:shrink-0">

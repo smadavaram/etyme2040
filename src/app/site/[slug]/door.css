@@ -36,12 +36,12 @@
 .d-skip{position:absolute;left:-999px}.d-skip:focus{left:12px;top:12px;background:var(--bg);padding:8px 12px;z-index:5}
 
 /* Bar */
-.d-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1160px;margin-inline:auto;padding:14px 16px}
+.d-bar{position:sticky;top:0;z-index:30;background:var(--bg,#fff);display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1160px;margin-inline:auto;padding:14px 16px}
 .d-brand{display:flex;align-items:center;gap:10px;font:700 17px/1 var(--f-head);text-decoration:none;color:var(--ink)}
 .d-mark{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;background:var(--c-primary);color:#fff;font-weight:800;object-fit:contain}
 img.d-mark{background:transparent}
 .d-nav{display:none;gap:22px;font-size:14px;color:var(--muted)}
-.d-nav a{text-decoration:none}.d-nav a:hover{color:var(--ink)}
+.d-nav a{text-decoration:none;display:inline-flex;align-items:center;min-height:24px}.d-nav a:hover{color:var(--ink)}
 @media (min-width:760px){.d-nav{display:flex}}
 
 /* Hero */
@@ -89,7 +89,8 @@ img.d-mark{background:transparent}
 .door .bg-etyme-verified-wash{background:#e8f6ee}
 .door .font-serif{font-family:var(--f-head)}
 .door button[type=submit]{background:var(--c-primary)!important;color:#fff!important;border-radius:var(--r-btn)!important;min-height:46px;padding-inline:22px;font-weight:650}
-.door input,.door textarea,.door select{border-color:var(--line)!important;border-radius:10px!important}
+/* Decision 213: a field's edge is drawn in the muted ink, 3:1 on the page (WCAG 1.4.11), never the divider. */
+.door input,.door textarea,.door select{border-color:var(--muted)!important;border-radius:10px!important}
 .door .empty-state{border-color:var(--line);background:var(--soft)}
 
 /* ---------- Templates: structure only ---------- */
@@ -122,3 +123,7 @@ img.d-mark{background:transparent}
 [data-skin=SOCIAL] .d-mark{border-radius:999px}
 
 @media (prefers-reduced-motion:reduce){.door *{transition:none!important;animation:none!important}}
+
+/* Decision 213: the sticky bar's ask, compact so the bar stays one row on a phone */
+.d-bar-ask{min-height:44px;padding-inline:16px;font-size:14px;white-space:nowrap;margin-left:auto}
+.d-bar .d-nav{margin-left:auto}

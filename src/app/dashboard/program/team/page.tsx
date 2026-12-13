@@ -251,7 +251,7 @@ export default function ProgramTeamPage() {
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder="Technology — over $80k"
                 className="mt-1 w-full rounded border border-etyme-rule bg-etyme-surface px-2 py-1.5 text-[13px]
-                           text-etyme-ink placeholder:text-etyme-faint focus:border-etyme-action focus:outline-none"
+                           text-etyme-ink placeholder:text-etyme-muted focus:border-etyme-action focus:outline-none"
               />
             </label>
             <label className="block">
@@ -276,7 +276,7 @@ export default function ProgramTeamPage() {
                   onChange={(e) => setDraft({ ...draft, threshold: e.target.value })}
                   placeholder="80000"
                   className="mt-1 w-full rounded border border-etyme-rule bg-etyme-surface px-2 py-1.5 text-[13px]
-                             tabular-nums text-etyme-ink placeholder:text-etyme-faint focus:border-etyme-action focus:outline-none"
+                             tabular-nums text-etyme-ink placeholder:text-etyme-muted focus:border-etyme-action focus:outline-none"
                 />
                 <p className="mt-1 text-[11px] text-etyme-muted">
                   Leave it blank and they are asked whenever a check routes
@@ -605,11 +605,11 @@ function AddUnit({ teams, onAdded }: { teams: { id: string; name: string }[]; on
       {err && <p className="mb-2 text-sm text-etyme-attention">{err}</p>}
       <form onSubmit={add} className="bg-etyme-surface border border-etyme-rule rounded-lg p-4 flex flex-wrap gap-3 items-end">
         <label className="flex-1 min-w-[180px]">
-          <span className="block text-[10px] uppercase tracking-[0.12em] text-etyme-faint font-medium mb-1">Name</span>
+          <span className="block text-[11px] uppercase tracking-[0.12em] text-etyme-faint font-medium mb-1">Name</span>
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Data practice" className="w-full border border-etyme-rule rounded px-3 py-2 text-sm bg-etyme-raised" />
         </label>
         <label>
-          <span className="block text-[10px] uppercase tracking-[0.12em] text-etyme-faint font-medium mb-1">Kind</span>
+          <span className="block text-[11px] uppercase tracking-[0.12em] text-etyme-faint font-medium mb-1">Kind</span>
           <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="border border-etyme-rule rounded px-3 py-2 text-sm bg-etyme-raised">
             <option value="BU">Business unit</option>
             <option value="PRACTICE">Practice</option>
@@ -619,7 +619,7 @@ function AddUnit({ teams, onAdded }: { teams: { id: string; name: string }[]; on
           </select>
         </label>
         <label>
-          <span className="block text-[10px] uppercase tracking-[0.12em] text-etyme-faint font-medium mb-1">Under</span>
+          <span className="block text-[11px] uppercase tracking-[0.12em] text-etyme-faint font-medium mb-1">Under</span>
           <select value={form.parentId} onChange={(e) => setForm({ ...form, parentId: e.target.value })} className="border border-etyme-rule rounded px-3 py-2 text-sm bg-etyme-raised">
             <option value="">Top level</option>
             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}

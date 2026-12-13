@@ -71,6 +71,16 @@ export const WORKER_QUESTIONS: readonly string[] = [
 export const WORKER_ANSWERS =
   'Ask about what needs you, your signed weeks, your pay, your papers or your consent.'
 
+/** One short question where no rule reads her ask (decision 213: ask, never refuse an unclear ask). */
+export const WORKER_CLARIFY = 'What would you like to know: your weeks, your pay or your papers?'
+
+/** An ask with nothing to hold on to: keyboard noise, or a pointer at nothing named ("the other thing"). */
+export function unclearAsk(raw: string): boolean {
+  const t = raw.toLowerCase().replace(/[.!?]+$/, '').trim()
+  if (t.split(/\s+/).some((w) => /^[a-z]{4,}$/.test(w) && !/[aeiouy]/.test(w))) return true
+  return /\b(the|that|this|other) (thing|stuff)\b/.test(t)
+}
+
 /** Said once wherever a card offers to file a week: the card opens her own page. */
 export const NEVER_FILES = 'Etyme never files a week for you; the button opens your own page.'
 
@@ -386,8 +396,10 @@ export function chainSays(p: Pick<WorkerPlacement, 'site' | 'through' | 'employe
   const how = p.tie === 'EMPLOYED' ? 'employed by' : p.tie === 'PAID' ? 'paid by' : 'placed through'
   const via = p.through.length ? ` through ${p.through.join(', then ')}` : ''
   // A placement that ended is still her chain, said in the past.
-  if (p.live === false) return `You worked at ${p.site}${via}${p.endDate ? ` until ${day(p.endDate)}` : ''}, ${how} ${p.employer}.`
-  return `You work at ${p.site}${via}, ${how} ${p.employer}.`
+  // A firm name that ends in a period ("Tecwyn Inc.") closes the sentence itself.
+  const end = p.employer.endsWith('.') ? '' : '.'
+  if (p.live === false) return `You worked at ${p.site}${via}${p.endDate ? ` until ${day(p.endDate)}` : ''}, ${how} ${p.employer}${end}`
+  return `You work at ${p.site}${via}, ${how} ${p.employer}${end}`
 }
 
 /** The chains the greeting names: every live one, else the last one she had. */
@@ -857,7 +869,7 @@ export function workerToday(
   if (opts.greeting && (opts.notices || opts.threads)) {
     tail.push(...sinceSays(opts.notices?.shown ?? [], opts.notices?.older ?? 0, { now: opts.now, worker: true, threads: opts.threads?.shown, moreThreads: opts.threads?.more }))
   }
-  if (opts.greeting) tail.push({ says: WORKER_CLOSE }, { says: WORKER_BOUNDARY })
+  // Decision 213: no closing line on how Etyme works; the greeting is her act and her count.
 
   const lead = shown[0] ?? later[0]
   // An Owner ask addressed to her leads: only she can answer it, and the company's ownership waits on it.
@@ -867,7 +879,7 @@ export function workerToday(
     kind: 'WORKER',
     ...(opts.greeting ? { greeting: true, where: chainsToSay(f.placements) } : {}),
     ...(askLead ? { recommend: askLead } : lead ? { recommend: recommendFor(lead) } : firstAct ? { recommend: firstAct } : {}),
-    says: `${asks.length ? withOwnerAsksSays(asks.length, [...first, ...later]) : needNamesSays([...first, ...later])} Checked just now.`,
+    says: `${asks.length ? withOwnerAsksSays(asks.length, [...first, ...later]) : needNamesSays([...first, ...later])}`,
     ...(asks.length ? { queue: asks } : {}),
     cards: shown,
     more,
@@ -913,8 +925,12 @@ export function readWorkerAsk(raw: string): WorkerIntent {
   if (/\b(last|latest) (paid|pay ?check|payment|pay)\b|\bwhen was i (last )?paid\b|\bwhen did i (last )?get paid\b/.test(t)) return 'LAST_PAID'
   if (/\b(is there|are there|any) (a |any )?(jobs?|work|roles?|openings?|positions?) (for me|i can)\b|\bjobs? for me\b|\bfind me (a )?(job|work|role)\b|\bwhat jobs?\b.*\b(me|i)\b/.test(t)) return 'JOBS'
   if (/\b(my (pay )?rate|my hourly|hourly rate|what am i paid (an|per) hour|my pay rate)\b/.test(t)) return 'MY_RATE'
-  if (/\b(owed|owe me|get paid|pay ?day|paycheck|pay check|when (do|will) i (be )?paid|how much (do|will|have) i|been paid|my pay\b)/.test(t)) return 'OWED'
+  if (/\b(owed|owe me|get paid|pay ?day|paycheck|pay check|when (do|will) i (be )?paid|when am i (being )?paid|how much (do|will|have) i|been paid|my pay\b)/.test(t)) return 'OWED'
   if (/\b(sign(ed)?|approved?|accept(ed)?|sign(ed)? off)\b/.test(t) && /\b(week|weeks|hours|timesheets?)\b/.test(t)) return 'SIGNED'
+  // "Which timesheets are waiting?", "weeks not sent": where each of her weeks stands (213 r4 item 5).
+  if (/\b(waiting|pending|unsigned|not sent|outstanding)\b/.test(t) && /\b(week|weeks|hours|timesheets?)\b/.test(t)) return 'SIGNED'
+  // "What is on hold?": where each of her weeks stands (decision 213).
+  if (/\b(on hold|held( up)?)\b/.test(t)) return 'SIGNED'
   if (/\b(papers?|paperwork|documents?|docs|upload|forms?|i-9|license|certificates?)\b/.test(t)) return 'PAPERS'
   if (/\binterviews?\b/.test(t)) return 'INTERVIEWS'
   if (/\b(consent|who has (me|my)|benches|bench|marketing me|put me forward|submit me|list(ed|s)? me)\b/.test(t)) return 'CONSENT'
@@ -944,7 +960,7 @@ export function asksMonths(t: string): boolean {
  * Your contracts as booked end before you reach it."
  */
 export function monthsSays(limits: NonNullable<WorkerFacts['limits']>): string {
-  if (limits.length === 0) return 'No client you are on site with sets a time limit. Checked just now.'
+  if (limits.length === 0) return 'No client you are on site with sets a time limit.'
   const lines = limits.map((l) => {
     const where = limitLine(l)
     if (l.past || l.months >= l.capMonths) return where
@@ -952,7 +968,7 @@ export function monthsSays(limits: NonNullable<WorkerFacts['limits']>): string {
       ? `${where} You reach it on ${formatDay(l.limitOn)}, on your contracts as booked.`
       : `${where} Your contracts as booked end before you reach it.`
   })
-  return `${lines.join(' ')} Checked just now.`
+  return `${lines.join(' ')}`
 }
 
 /** The record read for one answer: one read, the worker's own. */
@@ -980,7 +996,8 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
     case 'THEIR_RATE':
       return text(NOT_THEIR_RATE)
     case 'NOT_YET':
-      return text(`I cannot answer that yet. ${WORKER_ANSWERS}`)
+      // Decision 213: an unclear ask gets one short question; a clear one no rule reads is said honestly.
+      return text(unclearAsk(question) ? WORKER_CLARIFY : `I cannot answer that yet. ${WORKER_ANSWERS}`)
     default:
       break
   }
@@ -1045,7 +1062,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
         const got = read.firmPaid ? await read.firmPaid().catch(() => null) : null
         if (got) {
           return withUnread(text(
-            `${got.from ?? 'A customer'} last paid ${f.ownFirm} ${money(got.amountMinor, got.currency)} on ${day(got.on)}${got.bill ? `, on bill ${got.bill}` : ''}. Checked just now.`,
+            `${got.from ?? 'A customer'} last paid ${f.ownFirm} ${money(got.amountMinor, got.currency)} on ${day(got.on)}${got.bill ? `, on bill ${got.bill}` : ''}.`,
             [{ label: 'Open Bills', href: '/dashboard/invoices' }],
           ), 'weeks')
         }
@@ -1061,7 +1078,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
         ), 'weeks')
       }
       return withUnread(text(
-        `You were last paid on ${day(w.paidOn!)}, for your week of ${weekWords(w.periodStart, w.periodEnd)}${w.employer ? `, by ${w.employer}` : ''}. Checked just now.`,
+        `You were last paid on ${day(w.paidOn!)}, for your week of ${weekWords(w.periodStart, w.periodEnd)}${w.employer ? `, by ${w.employer}` : ''}.`,
         [{ label: 'Open Your work', href: YOUR_WORK }],
       ), 'weeks')
     }
@@ -1076,7 +1093,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
         : 'No firm holds your consent to put you forward yet.'
       if (open.length === 0) {
         return withUnread({
-          kind: 'WORKER', says: `No job you were put forward for is open now. ${who} Checked just now.`, cards: [],
+          kind: 'WORKER', says: `No job you were put forward for is open now. ${who}`, cards: [],
           more: [{ says: 'The firms that hold your consent are the ones who put you forward.' }],
           links: [{ label: 'Open Who has you', href: WHO_HAS_YOU }],
         }, 'interviews')
@@ -1084,7 +1101,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       const first = open[0]
       return withUnread({
         kind: 'WORKER',
-        says: `${first.by} put you forward for ${first.role}. ${open.length === 1 ? 'It is' : `${numberWord(open.length)} jobs are`} still open. Checked just now.`,
+        says: `${first.by} put you forward for ${first.role}. ${open.length === 1 ? 'It is' : `${numberWord(open.length)} jobs are`} still open.`,
         cards: cardsFor(f).filter((c) => c.act === 'INTERVIEW'),
         more: [{ says: 'The firms that hold your consent are the ones who put you forward.' }],
         table: {
@@ -1100,11 +1117,11 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       const ws = newest(f.sent).slice(0, 6)
       if (ws.length === 0) {
         const file = cardsFor(f).find((c) => c.act === 'FILE_WEEK')
-        return withUnread({ kind: 'WORKER', says: 'You have not sent a week yet. Checked just now.', cards: file ? [file] : [], ...(file ? { note: NEVER_FILES } : {}), more: [] }, 'weeks')
+        return withUnread({ kind: 'WORKER', says: 'You have not sent a week yet.', cards: file ? [file] : [], ...(file ? { note: NEVER_FILES } : {}), more: [] }, 'weeks')
       }
       return withUnread({
         kind: 'WORKER',
-        says: `${weekStandsSays(ws[0], f.ownFirm)} Checked just now.`,
+        says: `${weekStandsSays(ws[0], f.ownFirm)}`,
         cards: [],
         more: [],
         table: {
@@ -1125,7 +1142,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       const priced = newest(f.sent.filter((w) => (w.stage === 'OWED' || w.stage === 'PAID'))).slice(0, 6)
       return withUnread({
         kind: 'WORKER',
-        says: `${o.says} Checked just now.`,
+        says: `${o.says}`,
         cards: [],
         more: o.more.map((says) => ({ says })),
         ...(priced.length ? {
@@ -1154,7 +1171,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       const more: RichLine[] = f.runningOut.map((p) => ({ says: `Your ${p.name} runs out on ${day(p.runsOutOn)}.${p.stopsWork ? ' Your work stops if it lapses.' : ''}` }))
       return withUnread({
         kind: 'WORKER',
-        says: `${cards.length === 0 ? 'No paper is asked of you.' : `${numberWord(cards.length)} paper${cards.length === 1 ? ' is' : 's are'} asked of you.`} Checked just now.`,
+        says: `${cards.length === 0 ? 'No paper is asked of you.' : `${numberWord(cards.length)} paper${cards.length === 1 ? ' is' : 's are'} asked of you.`}`,
         ...(cards.length ? { recommend: recommendFor(cards[0]) } : {}),
         cards,
         more,
@@ -1167,7 +1184,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       const booked = f.interviews.filter((i) => i.booked)
       return withUnread({
         kind: 'WORKER',
-        says: `${cards.length === 0 ? 'No interview is waiting on your answer.' : `${numberWord(cards.length)} interview${cards.length === 1 ? ' waits' : 's wait'} on your answer.`} Checked just now.`,
+        says: `${cards.length === 0 ? 'No interview is waiting on your answer.' : `${numberWord(cards.length)} interview${cards.length === 1 ? ' waits' : 's wait'} on your answer.`}`,
         cards,
         more: booked.map((i) => ({ says: `Your interview with ${i.with} for ${i.role} is booked. The time is on Your work.` })),
         links: [{ label: 'Open Your work', href: YOUR_WORK }],
@@ -1184,7 +1201,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       for (const e of c.employers) more.push({ says: `${e} employs you, so it puts you forward without asking. You are told each time.` })
       const cards = cardsFor(f).filter((x) => x.act === 'CONSENT_ASK' || x.act === 'RENEW')
       return withUnread({
-        kind: 'WORKER', says: `${says} Checked just now.`, cards, more,
+        kind: 'WORKER', says: `${says}`, cards, more,
         links: [{ label: 'Open Who has you', href: WHO_HAS_YOU }],
       }, 'consent')
     }
@@ -1213,7 +1230,7 @@ export async function respondWorker(question: string, read: WorkerReaders): Prom
       const lines = ps.map((p) => p.endDate
         ? `Your contract at ${p.site} ends on ${formatDay(p.endDate)}.`
         : `Your contract at ${p.site} has no end date on the record.`)
-      return withUnread({ kind: 'WORKER', says: `${lines.join(' ')} Checked just now.`, cards: [], more: [], links: [{ label: 'Open Your work', href: YOUR_WORK }] }, 'weeks')
+      return withUnread({ kind: 'WORKER', says: `${lines.join(' ')}`, cards: [], more: [], links: [{ label: 'Open Your work', href: YOUR_WORK }] }, 'weeks')
     }
 
     case 'MY_RATE': {

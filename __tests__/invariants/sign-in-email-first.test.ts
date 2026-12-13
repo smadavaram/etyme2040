@@ -115,7 +115,7 @@ describe('the first screen: the account buttons first, then the email (founder, 
     expect(doors).toContain('<Mark />')
     expect(page).toContain("className={retried ? doorOutline : doorButton}")
     expect(CONTINUE).toBe('Continue')
-    expect(EMAIL_HINT).toBe('For a password, or your company\u2019s own sign-in.')
+    expect(EMAIL_HINT).toBe('Next: your password, or your company\u2019s sign-in.') // decision 213
     // The development banner's way in is a link, so it never makes a second filled button.
     expect(page).not.toContain('bg-etyme-navy')
   })
@@ -419,7 +419,9 @@ describe('a browser already signed in is shown one card (fault 2)', () => {
     expect(frame).toContain('className="mx-auto w-full min-w-0 max-w-md"')
     expect(frame).toContain('className="w-full min-w-0 max-w-md text-left"')
     const who = frame.slice(frame.indexOf('export function DoorWho'))
-    expect(who).toContain('min-w-0 [overflow-wrap:anywhere]">{email}</span>')
+    // Decision 213 fix pack: still wraps whole, and breaks after the @ first.
+    expect(who).toContain('min-w-0 [overflow-wrap:anywhere]">')
+    expect(who).toContain('<wbr />')
     expect(who).not.toContain('truncate')
   })
 
@@ -428,9 +430,9 @@ describe('a browser already signed in is shown one card (fault 2)', () => {
     expect(page.indexOf('{devEmail && (')).toBeGreaterThan(page.indexOf('if (signedIn) {'))
   })
 
-  it('nothing but the heading is drawn until the session read answers', () => {
-    expect(page).toContain('{signedIn !== undefined && (')
-    expect(page.indexOf('{signedIn ? WELCOME_BACK : SIGN_IN_HEADING}')).toBeLessThan(page.indexOf('{signedIn !== undefined && ('))
+  it('the card is never empty while the session read answers: the form is drawn at once (decision 213, item 3)', () => {
+    expect(page).not.toContain('{signedIn !== undefined && (')
+    expect(page).toContain('{signedIn ? WELCOME_BACK : SIGN_IN_HEADING}')
   })
 
   it('the sentences a link carries, an error or another account, are still drawn above the card', () => {

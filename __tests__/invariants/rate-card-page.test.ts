@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { SEAT_TIERS } from '@/lib/money/pricing-flow'
 import { AFFILIATE_TERMS, PAYOUT_MINIMUM_CENTS } from '@/lib/money/affiliate-commission'
-import { COMPANY_PAGES, PRICING, copyOfCompanyPage } from '@/lib/public-site/company'
+import { COMPANY_PAGES, PRICING, PARTNERS, copyOfCompanyPage } from '@/lib/public-site/company'
 import { dollars } from '@/lib/public-site/pricing-words'
 import { PRICE, PLANS, homeBodyLines } from '@/lib/public-site/home-page-words'
 import { PUBLIC_PAGES } from '@/lib/public-site/pages'
@@ -16,6 +16,7 @@ const words = () => {
   return [...c.hero, ...c.body]
 }
 const text = () => words().join(' ')
+const partners = () => { const c = copyOfCompanyPage(PARTNERS); return [...c.hero, ...c.body].join(' ') }
 
 describe('The rate card page (decision 210)', () => {
   it('the rate card is a public page at /pricing, registered and mounted by a real file', () => {
@@ -27,7 +28,9 @@ describe('The rate card page (decision 210)', () => {
 
   it('every dollar figure on the rate card is read from the money modules', () => {
     const found = [...new Set(text().match(/\$[\d,]+(?:\.\d{2})?/g) ?? [])].sort()
-    expect(found).toEqual([...SEAT_TIERS.map((t) => dollars(t.priceCents)), dollars(PAYOUT_MINIMUM_CENTS)].sort())
+    // Decision 213 (item 2): the payout minimum moved to /partners with the partner terms.
+    expect(found).toEqual(SEAT_TIERS.map((t) => dollars(t.priceCents)).sort())
+    expect(partners()).toContain(dollars(PAYOUT_MINIMUM_CENTS))
   })
 
   it('the rate card states Tier 1 $49 up to 3 seats, Tier 2 $99 up to 10, Tier 3 $199 up to 25, after 60 free days, with no per-seat price and no Tier 4', () => {
@@ -42,7 +45,8 @@ describe('The rate card page (decision 210)', () => {
     expect(text()).toContain('Workers, clients and viewers: free')
     expect(text()).toContain('AI: prepaid bundles')
     expect(text()).toContain('Implementation: priced separately')
-    expect(text()).toContain('Covers seats and access only. AI and implementation are extra.')
+    // Decision 213 (item 2): the once-for-life line left; no lifetime deal exists (record 144).
+    expect(text()).not.toMatch(/once-for-life|lifetime/i)
   })
 
   it('every charge is a payment link and no card is kept', () => {
@@ -50,11 +54,13 @@ describe('The rate card page (decision 210)', () => {
     expect(text()).toContain('No card is kept on file.')
   })
 
-  it('the partner terms are the pack’s: 30% of net earnings for 24 months, then 15% while active, paid out from $50 (decision 210)', () => {
-    expect(text()).toContain('30% for 24 months')
-    expect(text()).toContain(`${AFFILIATE_TERMS.afterBp / 100}% after that`)
-    expect(text()).toContain('Of net earnings from a firm you bring.')
-    expect(text()).toContain('Paid out from $50')
+  // Decision 213 (item 2): /pricing is one offer, so the partner terms are on /partners.
+  it('the partner terms are the pack’s, on /partners: 30% of net earnings for 24 months, then 15% while active, paid out from $50 (decision 210)', () => {
+    expect(partners()).toContain('30% for 24 months')
+    expect(partners()).toContain(`${AFFILIATE_TERMS.afterBp / 100}% after that`)
+    expect(partners()).toContain('Of net earnings from a firm you bring.')
+    expect(partners()).toContain('Paid out from $50')
+    expect(text()).not.toContain('30% for 24 months')
   })
 
   it('the rate card never says tokens, a platform fee, or SOC 2, and keeps no decision-155 line', () => {
@@ -69,7 +75,8 @@ describe('The rate card page (decision 210)', () => {
 
   it('the rate card names the category first, names no company and makes no neutrality or unverifiable claim', () => {
     const c = copyOfCompanyPage(PRICING)
-    expect(c.hero.join(' ')).toContain('Enterprise contingent workforce management')
+    expect(c.hero.join(' ')).toContain('contingent workforce management') // decision 213 (item 4): no "Enterprise" in the pricing intro
+    expect(c.hero.join(' ')).not.toContain('Enterprise')
     expect(namedCompanies(text())).toEqual([])
     const bad = check(c).filter((f) => ['neutrality', 'category-first', 'module-not-category', 'claims-no-stake'].includes(f.rule))
     expect(bad).toEqual([])

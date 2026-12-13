@@ -130,7 +130,7 @@ describe('a seated MSP reads its client’s program, not its own book (walk thre
       env: {}, now: NOW, companyKind: 'CLIENT', ownKind: 'MSP', party: 'MSP', permissions: ['invoices.read'],
       ownCompany: 'Aptiva Workforce', client: 'Cavanaugh Glassworks',
     })
-    expect((a as { says: string }).says).toBe('No supplier billed Cavanaugh Glassworks in Oct 2026. Checked just now.')
+    expect((a as { says: string }).says).toBe('No supplier billed Cavanaugh Glassworks in Oct 2026.')
   })
 })
 
@@ -151,7 +151,7 @@ describe('nobody is told to ask themselves (walk three, item 5)', () => {
       env: {}, companyKind: 'CLIENT', ownKind: 'MSP', party: 'MSP', permissions: ['timesheets.read'], role: 'Owner', client: 'Cavanaugh Glassworks',
     })
     expect(a.kind).toBe('WEEKS')
-    expect((a as { says: string }).says).toBe('No timesheet is waiting for approval at Cavanaugh Glassworks. Checked just now.')
+    expect((a as { says: string }).says).toBe('No timesheet is waiting for approval at Cavanaugh Glassworks.')
   })
 })
 
@@ -276,7 +276,7 @@ describe('a one-person firm is spoken to as herself (walk three, item 11)', () =
       facts: async () => COLLEEN,
       firmPaid: async () => ({ on: '2026-10-09', amountMinor: 993600, currency: 'USD', from: 'Halcyon Talent', bill: 'IN-DVYLFL-20260901' }),
     })
-    expect(paid.says).toBe('Halcyon Talent last paid Byrne Critical Care LLC $9,936.00 on Oct 9, on bill IN-DVYLFL-20260901. Checked just now.')
+    expect(paid.says).toBe('Halcyon Talent last paid Byrne Critical Care LLC $9,936.00 on Oct 9, on bill IN-DVYLFL-20260901.')
     const none = await respondWorker('When was I last paid?', { facts: async () => COLLEEN, firmPaid: async () => null })
     expect(none.says).toBe('No payment to Byrne Critical Care LLC is on Etyme yet. Ask “What have I billed and not been paid?” to see what is due.')
     expect(none.says).not.toMatch(/employer/)
@@ -289,7 +289,7 @@ describe('a bill the reader may send is offered with Send, from money’s one ru
     const a = await today(readers({ othersWaiting: vi.fn(async () => [bill]) }), { now: NOW, needs: async () => ({ total: 0, items: [] }), party: 'FIRM' })
     if (a.kind !== 'NEEDS') throw new Error(a.kind)
     expect(a.recommend?.says).toBe('Send bill IN_9PQV02_001; it is built from signed weeks.')
-    expect(a.says).toBe('Bill IN_9PQV02_001 is drafted; send it below, or say not now. Checked just now.')
+    expect(a.says).toBe('Bill IN_9PQV02_001 is drafted; send it below, or say not now.')
     expect(a.queue).toEqual(sendCards([bill]))
     expect(a.queue![0].act).toEqual({ label: 'Send bill', url: '/api/invoices/inv-9/submit', body: {}, done: 'Sent, and recorded under your name.' })
     expect(JSON.stringify(a)).not.toMatch(/not yours to send/)
@@ -306,5 +306,40 @@ describe('a bill the reader may send is offered with Send, from money’s one ru
     expect(read).toContain("import { maySendBills } from '@/lib/money/bill-send'")
     expect(read).toContain('send: { invoiceId: q.entityId, because: verdict.ownerException }')
     expect(read).toContain('sendRefused: verdict.says')
+  })
+})
+
+// Decision 213, round-4 audit item 5: the answer or the data first, from the seat's own record.
+describe('“Which timesheets are waiting?” is answered from the asker’s own record', () => {
+  const ROW = { timesheetId: 'ts-1', personId: 'p-1', person: 'Helena Marsh', periodStart: '2026-11-29', periodEnd: '2026-12-05', hours: 40, waitingDays: 3, href: '/dashboard/weeks/ts-1' }
+
+  it('a supplier is shown its weeks waiting for the client as a table, never told only that its client approves them', async () => {
+    const a = await respond('Which timesheets are waiting?', readers({
+      unsignedWeeks: vi.fn(async () => ({ ok: true as const, total: 1, company: 'Tecwyn Staffing', rows: [ROW], maySign: false, supplier: { forClient: 1, forYou: 0 } })),
+    }), { env: {}, companyKind: 'VENDOR', party: 'FIRM', permissions: ['timesheets.read'] })
+    expect(a.kind).toBe('WEEKS')
+    expect((a as { says: string }).says).toBe('Helena Marsh’s timesheet has waited longest, 3 days. 1 timesheet is waiting for the client to approve.')
+    expect((a as { rows: unknown[] }).rows).toHaveLength(1)
+  })
+
+  it('a supplier is told which weeks wait for its own acceptance beside those waiting for the client', async () => {
+    const a = await respond('Which timesheets are waiting?', readers({
+      unsignedWeeks: vi.fn(async () => ({ ok: true as const, total: 3, company: 'Tecwyn Staffing', rows: [ROW, { ...ROW, timesheetId: 'ts-2', waitingDays: 1 }, { ...ROW, timesheetId: 'ts-3', waitingDays: 0 }], maySign: true, supplier: { forClient: 1, forYou: 2 } })),
+    }), { env: {}, companyKind: 'VENDOR', party: 'FIRM', permissions: ['timesheets.read', 'timesheets.approve'] })
+    expect((a as { says: string }).says).toBe('Helena Marsh’s timesheet has waited longest, 3 days. 1 timesheet is waiting for the client to approve; 2 timesheets are waiting for you to accept.')
+  })
+
+  it('the supplier’s reader reads its own filed weeks and who has not signed them, and no longer refuses', () => {
+    const read = src('src/app/api/conversations/twin/read.ts')
+    const weeks = read.slice(read.indexOf('async unsignedWeeks()'), read.indexOf('async spendIn('))
+    expect(weeks).not.toContain('Your client approves those timesheets')
+    expect(weeks).toContain('firmWeeksWhere(company.id)')
+    expect(weeks).toContain('weekTurns(')
+  })
+
+  it('a worker asking “Which timesheets are waiting?” or about weeks not sent reads where each of her weeks stands', () => {
+    expect(readWorkerAsk('Which timesheets are waiting?')).toBe('SIGNED')
+    expect(readWorkerAsk('Which of my weeks are not sent?')).toBe('SIGNED')
+    expect(readWorkerAsk('Any pending timesheets?')).toBe('SIGNED')
   })
 })
